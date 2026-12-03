@@ -100,7 +100,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ShowerT
                           "confirm_k": m.usage.confirm_k(), "use_stats": m.usage.use_stats, "coil_events": m.usage.coil_events,
                           "other": m.ledger.other[-30:]},
         "run_outs": {"columns": ["minutes_before", "top_c", "bottom_c", "minutes_shown", "water_l_min"],
-                     "events": m.usage.run_outs},
+                     "events": [{**r, **_logged_as(r["minute"], m.ledger.log + m.ledger.other)} for r in m.usage.run_outs]},
         "tank_readings_48h_5min": {"columns": ["minute_since_epoch_utc", "top_c", "bottom_c", "reheating"],
                                    "rows": readings},
         "signals_48h": {"columns": ["minute_since_epoch_utc", "value"], **signals},
@@ -110,6 +110,24 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ShowerT
 
 def _platform(key: str) -> str:
     return "sensor" if key == "shower_minutes" else "binary_sensor"
+
+
+def _logged_as(minute: float, entries: list[dict]) -> dict:
+    """What the use a run-out fell in was logged as in the end (the run-out notes what it looked like then): the
+    entry that ran at that minute, or ended at most 20 minutes before it (the tank reports late) (#10)."""
+    best = None
+    for x in entries:
+        start = dt_util.parse_datetime(x.get("start") or "")
+        if start is None:
+            continue
+        s = start.timestamp() / 60
+        e = s + float(x.get("minutes") or 0)
+        if s - 5 <= minute <= e + 20 and (best is None or abs(minute - e) < best[0]):
+            best = (abs(minute - e), x)
+    if best is None:
+        return {}
+    x = best[1]
+    return {"logged_as": x.get("kind"), "logged_start": x.get("start"), **({"rule": x["rule"]} if x.get("rule") else {})}
 
 
 async def _changes(hass: HomeAssistant, entity: str, start, end, attr: str | None = None) -> list[list]:

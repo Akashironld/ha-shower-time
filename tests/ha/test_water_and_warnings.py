@@ -437,8 +437,12 @@ async def test_a_tank_running_out_is_noted_with_the_hour_before(hass: HomeAssist
     assert trace[-1][0] == 0 and trace[0][0] < -5 and any(r[1] == 48.0 for r in trace)
     assert all(len(r) == 5 for r in trace) and trace[-2][4] >= 1.0  # readings, minutes shown and the water flow
     diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert diag["run_outs"]["events"] == m.usage.run_outs
+    assert [{k: v for k, v in r.items() if k not in ("logged_as", "logged_start", "rule")}
+            for r in diag["run_outs"]["events"]] == m.usage.run_outs
     assert m._data()["run_outs"] == m.usage.run_outs
+    await wait(hass, freezer, 20)                                  # the water stops and the use ends
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["run_outs"]["events"][0]["logged_as"] == m.ledger.log[-1]["kind"]   # what it was logged as in the end
 
 
 async def test_a_run_out_as_the_heat_pump_starts_is_still_noted(hass: HomeAssistant, deps, freezer) -> None:
