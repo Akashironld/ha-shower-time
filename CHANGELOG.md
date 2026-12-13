@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.15.2 — A full tank promises less, and the minutes hold up better (#10)
+
+**For everyone on 0.15.1 with a tank type or sensor heights set** — the card now shows fewer minutes for a full tank, closer to what the showers really take. Everyone else gets the sturdier fill level and the richer diagnostics file.
+
+### Fixes
+- **A full tank no longer promises 5–7 minutes too many (#10).** The cold water coming in stirs up the water just above the inlet, and that part comes out lukewarm. The usable water now starts about 18 cm above the cold inlet (never above the bottom sensor). Checked against a 24-layer tank model on two Weheat 200 L tanks, the average error fell from 4.0 and 5.6 to 2.3 and 2.6 minutes; a full 200 L tank at 52 °C now shows about 37 minutes instead of 45.
+- **A part-used tank that stood for hours no longer promises too much (#10).** After hours of standing, the boundary between hot and cold water blurs, so the same two readings hold far less hot water. The longer a part-used tank stands, the more the minutes follow the tank average: about halfway after 4 hours, nearly all the way after 14. A full tank, and a tank right after a shower, keep the layer model.
+- **A full tank that cools overnight loses minutes again (#10).** Both sensors drew together as the tank cooled, and the layer model made up for it with extra hot water, so the minutes hardly moved. They now drop at least by what the heat lost since the last reheat is worth.
+- **The right sensor heights for the Weheat WBL-200.** Measured on a tank, the top sensor sits 882 mm up (not 730) and the bottom sensor 580 mm up (not 480). The minutes come out about a fifth lower at a part-used tank, and tanks that learned the top sensor's height learn it again.
+- **A short reheat the day after a full tank is no longer the new 100 % (#10).** Such a reheat now has to reach about 90 % of what a full tank usually holds (the median of the last five daily reheats); a lower one counts as a top-up. Until three daily reheats are known, it works as before.
+- **No jump in the minutes when the bottom sensor drops out.** After a restart or a cloud hiccup of the heat pump, only the top reading was left and the tank looked full. The minutes are now unknown until the bottom sensor is back, no new 100 % is set meanwhile, and hot water used in the gap is booked from the heat it took.
+- **A tank that runs out as the heat pump starts is kept too.** The diagnostics also note whether the heat pump was running at each run-out.
+
+### Improvements
+- **Diagnostics keep every time the tank ran out.** The last 10 run-outs (`run_outs`) show the readings, the minutes the card showed and the water flow of the hour before, and what the use was logged as in the end, so the last minutes before empty can be tuned.
+- **The diagnostics file shows what the card showed, over 48 hours.** Minute by minute: the shower minutes, whether hot water was in use and what it looked like, and whether it counted as a shower (`shown_48h`). Tank readings, bathroom signal and water meter now go back two days instead of one.
+- **New diagnostics fields and a cleaner code base.** `live.fulls`, `live.typical_full_minutes`, `live.bottom_away` and `lukewarm_minutes` in *Since reheat* explain the new rules; the code is split into parts with their own state, with nothing changing in what Shower Time shows.
+
+### After updating
+Update in HACS and restart Home Assistant. The card shows fewer minutes for a full tank with a tank type set, and 100 % moves with it, so the fill level does not jump. The short-reheat rule needs three daily reheats after the update before it applies.
+
 ## v0.15.2b9 — Beta: a short reheat is no longer a full tank
 
 **Beta, for testers of #10** — also has everything from v0.15.2b1 to b8.
