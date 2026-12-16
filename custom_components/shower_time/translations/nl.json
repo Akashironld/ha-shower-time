@@ -235,6 +235,9 @@
       "legionella_last": {
         "name": "Laatste legionella-opwarming"
       },
+      "advised_tank_temperature": {
+        "name": "Geadviseerde vattemperatuur"
+      },
       "heat_loss": {
         "name": "Warmteverlies vat"
       },

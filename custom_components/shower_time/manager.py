@@ -23,8 +23,9 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import insights, model
+from . import advice, insights, model
 from .clock import at as _at
+from .advice import TankAdvice
 from .fill import FillLevel
 from .habits import Habits, Legionella
 from .health import Health
@@ -50,6 +51,7 @@ from .const import (
     CONF_TEMP_MODE,
     CONF_WATER,
     HEAD_PRESETS,
+    HISTORY_DAYS,
     REF_TEMP,
     WATER_MIN_OBSERVATIONS,
     CONF_HEATING,
@@ -198,6 +200,7 @@ class ShowerTimeManager:
         self.health = Health(self)                  # repairs, problems for the card, downtime (health.py)
         self.heat = HeatLoss(self)                  # heat-loss measurements and night drips (learning.py)
         self.learner = Learner(self, _num, _temp, _local)   # the history and the nightly learning (learning.py)
+        self.advice = TankAdvice(self, _HAClock())  # the advised tank temperature (advice.py)
         self._ema_by_day: dict[str, float] = {}       # local date -> outdoor running average
         self.ema_now: float | None = None
         self.heating: str | None = cfg.get(CONF_HEATING) or None
@@ -277,6 +280,7 @@ class ShowerTimeManager:
             self.ledger.load(stored.get("ledger"))
             self.fill.load(stored)
             self.usage.run_outs = stored.get("run_outs") or []
+            self.advice.load(stored.get("advice"))
         if not stored and self.price and not self.ledger.currency:
             # a new installation: the unit of the monetary sensors is Home Assistant's own currency (ISO code) until
             # the price sensor says otherwise; existing ones keep what they had, whose statistics are in that unit
@@ -572,6 +576,7 @@ class ShowerTimeManager:
     @callback
     def _midnight(self, _now) -> None:
         self.routine.update()
+        self.advice.refresh()
         self.notify()              # "today" counters start again
 
     habits = property(lambda self: self.routine.habits)
@@ -611,7 +616,22 @@ class ShowerTimeManager:
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Could not fill the shower log from the history")
         self.routine.update()
+        await self._init_advice()
         self.update()
+
+    async def _init_advice(self) -> None:
+        """The reheats of the whole history, once, so the advice has the cycles the shower log still covers;
+        after that the nightly learning hands it the new ones."""
+        if not self.advice.backfilled:
+            end = dt_util.utcnow()
+            try:
+                rows = await self.learner.fetch_rows(end - timedelta(days=HISTORY_DAYS), end)
+                spans = await self.hass.async_add_executor_job(advice.reheat_spans, rows)
+                if not self._stopped:
+                    self.advice.note_reheats(spans, int(end.timestamp() // 60), backfill=True)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Could not read the reheats for the tank temperature advice")
+        self.advice.refresh()
 
     @callback
     def _tick(self, now) -> None:
@@ -684,6 +704,7 @@ class ShowerTimeManager:
             self._blur_stored = True
         if self.fill.from_history(points):
             self.save_later(5)
+            self.advice.refresh()               # what the tank is heated to is known now
             self.update()
 
     full_ref_avg = property(lambda self: self.fill.full_ref_avg)
@@ -811,6 +832,7 @@ class ShowerTimeManager:
             "learn_failures": self.learner.learn_failures, "alive_at": self.health.alive_at,
             "hot_top": self.hot_top, "hot_at": self._hot_at.isoformat() if self._hot_at else None,
             "blur": round(self.blur, 4), "blur_share": self._blur_share, "run_outs": self.usage.run_outs,
+            "advice": self.advice.to_dict(),
         }
 
     async def _first_learn(self, _now) -> None:

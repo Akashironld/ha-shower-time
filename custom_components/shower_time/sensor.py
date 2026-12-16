@@ -27,7 +27,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ShowerTimeConfigEntry,
                         ShowersTodaySensor(m), ShowerTimeTodaySensor(m), ShowerTimeWeekSensor(m), LastShowerSensor(m),
                         ReheatReadySensor(m), CurrentShowerSensor(m), ExpectedTodaySensor(m), ShowersTotalSensor(m),
                         ShowerTimeTotalSensor(m), ShowerEnergyTotalSensor(m), LegionellaSensor(m), HeatLossSensor(m),
-                        OtherHotWaterTodaySensor(m)]
+                        OtherHotWaterTodaySensor(m), AdvisedTankTemperatureSensor(m)]
                        + ([ShowerCostTodaySensor(m), ShowerCostTotalSensor(m)] if m.price else []))
 
 
@@ -46,7 +46,8 @@ class MinutesSensor(ShowerTimeEntity, SensorEntity):
         "today_showers", "today_minutes", "today_cost", "today_electricity_kwh", "week_showers", "week_minutes",
         "week_cost", "today_baths", "today_bath_cost", "last", "currency", "currency_symbol", "hot_water_price_per_kwh", "cop", "cop_heat_pump", "cop_source", "since_reheat", "standing_loss_per_day",
         "reheat_full_at", "reheat_one_shower_at", "live_countdown", "low_threshold", "current_shower",
-        "hot_water_use", "other_today", "forecast", "learned_at", "observations", "sensor_heights"})
+        "hot_water_use", "other_today", "forecast", "learned_at", "observations", "sensor_heights",
+        "temperature_advice"})
 
     def __init__(self, manager) -> None:
         super().__init__(manager, "shower_minutes")
@@ -105,6 +106,7 @@ class MinutesSensor(ShowerTimeEntity, SensorEntity):
             "learned_at": m.learner.last_learn,
             "observations": p["flow"]["n"],
             "sensor_heights": _sensor_fractions(p.get("geo")),
+            "temperature_advice": m.advice.card(),
         }
 
 
@@ -546,3 +548,35 @@ class OtherHotWaterTodaySensor(_LogSensor):
     def extra_state_attributes(self):
         return {**self.manager.ledger.other_today(), "currency": self.manager.ledger.currency or None,
                 "recent": self.manager.ledger.other[-10:]}
+
+
+class AdvisedTankTemperatureSensor(ShowerTimeEntity, SensorEntity):
+    """The lowest daily reheat target with which the tank lasts until the next reheat on ~95 % of the days (#15).
+    Only advice: Shower Time never sets the heat pump. Unknown while it is still learning; the attributes say why
+    and show the calculation."""
+
+    _attr_entity_registry_enabled_default = False      # niche: switch it on when you want it
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:thermometer-check"
+    _unrecorded_attributes = frozenset({"saving", "needed_minutes", "margin_minutes", "full_minutes_now",
+                                        "full_minutes_advised", "typical_full_minutes", "floor", "cold_water",
+                                        "heat_loss_w_per_k", "heat_loss_source", "sensor_heights_learned",
+                                        "sensor_heights_needed", "days_needed", "cycles", "ran_out_days",
+                                        "advised_winter", "tank_set", "schedule", "legionella_overdue"})
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "advised_tank_temperature")
+
+    @property
+    def native_value(self):
+        # a number only as advice: what to set (ok), or that the current target is needed (keep). Not lower because
+        # the tank ran out or legionella is overdue is no advised temperature: unknown, the status says why
+        r = self.manager.advice.result
+        return r.get("advised") if r.get("status") in ("ok", "keep") else None
+
+    @property
+    def extra_state_attributes(self):
+        return {**self.manager.advice.result, "currency": self.manager.ledger.currency or None,
+                "legionella_temperature": self.manager.legionella.temp}

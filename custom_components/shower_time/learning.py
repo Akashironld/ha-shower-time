@@ -13,7 +13,7 @@ from homeassistant.components.recorder import get_instance, history, statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from . import insights, model
+from . import advice, insights, model
 from .clock import at as _at
 from .const import HISTORY_DAYS
 
@@ -81,6 +81,7 @@ class LearnerHost(Protocol):
     routine: Any                                # habits.Habits: the reheat log the history fills
     health: Any                                 # health.Health: the heat-loss repairs
     heat: HeatLoss
+    advice: Any                                 # advice.TankAdvice: the reheats the history shows
     stopped: bool                               # unloaded: nothing may change any more
 
     def is_f(self, entity: str | None) -> bool: ...
@@ -207,10 +208,11 @@ class Learner:
         if first:
             rows = await self.fetch_rows(end - timedelta(days=HISTORY_DAYS), end)
 
-        samples, drips, reheats = await self.h.hass.async_add_executor_job(
+        samples, drips, reheats, spans = await self.h.hass.async_add_executor_job(
             lambda: (insights.loss_samples(rows, volume=self.h.volume, local_of=self._local),
                      insights.night_drips(rows, local_of=self._local),
-                     insights.reheat_starts(rows, local_of=self._local)))
+                     insights.reheat_starts(rows, local_of=self._local),
+                     advice.reheat_spans(rows)))
         for day, hours in reheats.items():                  # the reheats the history shows, with the live ones
             self.h.routine.reheat_log[day] = sorted(set(self.h.routine.reheat_log.get(day, [])) | set(hours))
         if first and rows:
@@ -222,6 +224,8 @@ class Learner:
         self.h.heat.loss_backfilled = True
         self.h.heat.loss = self.h.heat.status()
         self.h.health.sync_loss_issues()
+        if rows and not self.h.stopped:
+            self.h.advice.note_reheats(spans, rows[-1].minute + 1)
         self.h.request_save()
 
     async def fetch_series(self, start: datetime, end: datetime) -> dict[str, list]:

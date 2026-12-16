@@ -93,6 +93,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ShowerT
         "legionella": {"last": m.legionella.at, "checked": m.legionella.checked, "covered_since": m.legionella.since, "overdue": m.legionella.overdue(),
                        "temperature": m.legionella.temp, "days": m.legionella.days},
         "health": {"learn_failures": m.learner.learn_failures},
+        "advice": m.advice.diagnostics(),
         "hot_water_use": {"bathroom_signal": m.bath, "signal_kind": m.usage.bath_signal.kind if m.usage.bath_signal else None,
                           "water_meter": m.water, "water_kind": m.usage.water_signal.kind if m.usage.water_signal else None,
                           "water_flow": round(m.usage.water_signal.flow, 2) if m.usage.water_signal else None,

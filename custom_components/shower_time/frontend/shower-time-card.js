@@ -22,7 +22,11 @@ const T = {
         e_language: "Language", e_time_format: "Time format", e_auto: "Like Home Assistant",
         p_leak: "Possible dripping hot tap or leak", p_heat_loss: "The tank loses more heat than it used to",
         p_legionella: "No legionella heat-up for {days} days", p_legionella_never: "No legionella heat-up seen",
-        p_sensor: "A tank sensor is not reporting" },
+        p_sensor: "A tank sensor is not reporting",
+        e_advice: "Temperature advice", adv: "Advice", adv_now: "now", adv_learning: "learning ({n}/{d} days)",
+        adv_heights: "learning where the sensors sit ({n}/{d} showers)", adv_ran_out: "not lower, the tank ran out on some days",
+        adv_tip: "Only advice: set it yourself in your heat pump's app. Keep heating the whole tank to the legionella temperature once a week.",
+        adv_tank: "Set your tank type for a more precise advice." },
   nl: { title: "Douchetijd", min: "min", showers: "douches", shower1: "douche", water: "warm water",
         reheating: "WORDT OPGEWARMD", inuse: "DOUCHT NU", hotwater: "WARM WATER", filling: "BAD / EMMER", low: "BIJNA OP", shortat: "OP OM", fullat: "vol", enough: "genoeg voor vandaag", nextshower: "volgende douche", minleft: "min over", last24h: "laatste 24 u", tap: "kraan", reheat: "opwarmen", topbottom: "boven / onder", flowl: "debiet", showerat: "douche op", selflearning: "zelflerend",
         learning: "leert", updated: "bijgewerkt", today: "Vandaag", lastshower: "Laatste douche", cooling: "Afkoeling",
@@ -37,13 +41,17 @@ const T = {
         e_language: "Taal", e_time_format: "Tijdnotatie", e_auto: "Zoals Home Assistant",
         p_leak: "Mogelijk druppelende warmwaterkraan of lek", p_heat_loss: "Het vat verliest meer warmte dan vroeger",
         p_legionella: "Al {days} dagen geen legionella-opwarming", p_legionella_never: "Geen legionella-opwarming gezien",
-        p_sensor: "Een vatsensor geeft geen waarde" },
+        p_sensor: "Een vatsensor geeft geen waarde",
+        e_advice: "Temperatuuradvies", adv: "Advies", adv_now: "nu", adv_learning: "nog aan het leren ({n}/{d} dagen)",
+        adv_heights: "leert waar de sensoren zitten ({n}/{d} douches)", adv_ran_out: "niet lager, het vat raakte soms leeg",
+        adv_tip: "Alleen advies: stel het zelf in in de app van je warmtepomp. Blijf het hele vat wekelijks naar de legionellatemperatuur opwarmen.",
+        adv_tank: "Stel je vattype in voor een nauwkeuriger advies." },
 };
 
 // Parts of the card that can be hidden with show_<part>: false. "compact: true" hides all but the tank and the
 // minutes; a show_<part> set explicitly always wins (e.g. compact with show_tiles: true).
-const SECTIONS = ["tank", "temps", "split", "tiles", "history", "footer", "problems"];   // problems stay in compact
-const COMPACT_HIDES = ["temps", "split", "tiles", "history", "footer"];
+const SECTIONS = ["tank", "temps", "split", "tiles", "advice", "history", "footer", "problems"];   // problems stay in compact
+const COMPACT_HIDES = ["temps", "split", "tiles", "advice", "history", "footer"];
 const showDefault = (config, part) => !(config && config.compact && COMPACT_HIDES.indexOf(part) >= 0);
 const shows = (config, part) => {
   const v = config ? config["show_" + part] : undefined;
@@ -183,6 +191,48 @@ class ShowerTimeBase {
   }
 
 
+  // The tank temperature advice (#15), one line under the tiles: the advised target and what it saves once it is
+  // learned, a quiet line while it is still learning, nothing when the tank is heated right already. Returns
+  // { text, wait } or null.
+  _adviceLine(a) {
+    const v = a && a.temperature_advice;
+    if (!v || !v.status) return null;
+    const deg = (x) => `${fmt(this._deg(x))}\u00b0`;
+    const fill = (k, n, d) => this._t(k).replace("{n}", n).replace("{d}", d);
+    if (v.status === "ok" && v.lower_by >= 1 && v.advised !== null && v.advised !== undefined) {
+      const range = (r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}\u2013${r[1]}`);
+      let save = "";
+      if (Array.isArray(v.saving_cost) && v.saving_cost[1] > 0) {
+        save = `\u2248 ${a.currency_symbol || a.currency || "\u20ac"} ${range(v.saving_cost)} ${this._t("peryear")}`;
+      } else if (Array.isArray(v.saving_kwh) && v.saving_kwh[1] > 0) {
+        save = `\u2248 ${range(v.saving_kwh)} kWh ${this._t("peryear")}`;
+      }
+      return { wait: false, text: `${this._t("adv")}: ${deg(v.advised)} (${this._t("adv_now")} ${deg(v.current)})${save ? ` \u00b7 ${save}` : ""}` };
+    }
+    if (v.status === "learning_sensor_heights") {
+      return { wait: true, text: `${this._t("adv")}: ${fill("adv_heights", nn(v.sensor_heights_learned, 0), nn(v.sensor_heights_needed, 4))}` };
+    }
+    if (v.status === "learning") return { wait: true, text: `${this._t("adv")}: ${fill("adv_learning", nn(v.days, 0), nn(v.days_needed, 28))}` };
+    if (v.status === "ran_out") return { wait: true, text: `${this._t("adv")}: ${this._t("adv_ran_out")}` };
+    return null;
+  }
+
+
+  _advice(a) {
+    const line = this._adviceLine(a);
+    if (!line) return "";
+    const v = a.temperature_advice;
+    const tip = `${this._t("adv_tip")}${v.tank_set === false ? ` ${this._t("adv_tank")}` : ""}`;
+    return `<div class="adv${line.wait ? " wait" : ""}" title="${tip}"><ha-icon icon="mdi:thermometer-check"></ha-icon><span>${line.text}</span></div>`;
+  }
+
+
+  _adviceShown() {
+    const st = this._hass && this._config && this._hass.states[this._config.entity];
+    return this._show("advice") && !!(st && this._adviceLine(st.attributes));
+  }
+
+
   _money(v, a, lang) {
     if (v === null || v === undefined) return null;
     return `${a.currency_symbol || a.currency || "\u20ac"} ${Number(v).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -222,7 +272,7 @@ class ShowerTimeHud extends ShowerTimeBase {
       const st = this._hass && this._hass.states[this._config.entity];
       const problems = (st && st.attributes.problems && this._show("problems") && st.attributes.problems.length) || 0;
       px += problems * 30 + (this._config.compact ? -50 : 0) + (this._show("split") ? 46 : 0) +
-        (this._show("tiles") ? 82 : 0) + (this._show("history") ? 120 : 0) + (this._show("footer") ? 26 : 0);
+        (this._show("tiles") ? 82 : 0) + (this._adviceShown() ? 26 : 0) + (this._show("history") ? 120 : 0) + (this._show("footer") ? 26 : 0);
       const cols = this._config.grid_options && this._config.grid_options.columns;
       if (typeof cols === "number" && cols <= 6) px *= 1.25;
     }
@@ -477,6 +527,7 @@ class ShowerTimeHud extends ShowerTimeBase {
         </div>
         ${this._show("split") ? this._split(a) : ""}
         ${this._show("tiles") ? this._tiles(a, lang) : ""}
+        ${this._show("advice") ? this._advice(a) : ""}
         ${this._show("history") ? `<div class="hist"><div class="hh"><span>${this._t("last24h")}</span><span class="pk">${nextAt}</span></div>${this._sparkline(300, 72)}</div>` : ""}
         ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${fmt(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
     this._first = false;
@@ -611,6 +662,11 @@ class ShowerTimeHud extends ShowerTimeBase {
              background: var(--st-bg); color: var(--st-num); opacity: 0; pointer-events: none; transition: opacity .12s; }
       .sparkwrap.on .cursor { opacity: .6; } .sparkwrap.on .dot, .sparkwrap.on .tip { opacity: 1; }
       .foot { font-size: 11px; color: var(--st-dim); margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .adv { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 10px; color: var(--st-text); }
+      .adv span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .adv ha-icon { --mdc-icon-size: 16px; color: var(--st-cyan); flex: none; }
+      .adv.wait { color: var(--st-dim); }
+      .adv.wait ha-icon { color: var(--st-dim); }
       @media (prefers-reduced-motion: no-preference) {
         @keyframes stpulse { 50% { opacity: .55; } }
         @keyframes stcells { 50% { opacity: .65; } }
@@ -647,7 +703,7 @@ class ShowerTimeClassic extends ShowerTimeBase {
       const st = this._hass && this._hass.states[this._config.entity];
       const problems = (st && st.attributes.problems && this._show("problems") && st.attributes.problems.length) || 0;
       px += problems * 22 + (this._show("tank") || this._show("temps") ? 60 : 0) + (this._show("split") ? 32 : 0) +
-        (this._show("tiles") ? 82 : 0) + (this._show("history") ? 100 : 0) + (this._show("footer") ? 26 : 0);
+        (this._show("tiles") ? 82 : 0) + (this._adviceShown() ? 26 : 0) + (this._show("history") ? 100 : 0) + (this._show("footer") ? 26 : 0);
       const cols = this._config.grid_options && this._config.grid_options.columns;
       if (typeof cols === "number" && cols <= 6) px *= 1.25;
     }
@@ -823,6 +879,7 @@ class ShowerTimeClassic extends ShowerTimeBase {
           </div>
         </div>
         ${this._show("tiles") ? this._tiles(a, lang) : ""}
+        ${this._show("advice") ? this._advice(a) : ""}
         ${this._show("history") ? `<div class="hist"><div class="hh"><span>${this._t("last24")}</span><span class="pk"></span></div>${this._sparkline(300, 52, color)}</div>` : ""}
         ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${fmt(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
     const pk = this.shadowRoot.querySelector(".pk");
@@ -939,6 +996,10 @@ class ShowerTimeClassic extends ShowerTimeBase {
              opacity: 0; pointer-events: none; transition: opacity .12s; }
       .sparkwrap.on .cursor { opacity: .5; } .sparkwrap.on .dot, .sparkwrap.on .tip { opacity: 1; }
       .foot { font-size: 11px; color: var(--secondary-text-color); margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .adv { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 10px; color: var(--primary-text-color); }
+      .adv span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .adv ha-icon { --mdc-icon-size: 16px; color: var(--success-color, #30a46c); flex: none; }
+      .adv.wait, .adv.wait ha-icon { color: var(--secondary-text-color); }
     </style>`;
   }
 }

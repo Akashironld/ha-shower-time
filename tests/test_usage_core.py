@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(__file__)
 PKG_DIR = os.path.join(HERE, "..", "custom_components", "shower_time")
-PURE = ("usage.py", "clock.py", "insights.py", "model.py", "const.py")
+PURE = ("usage.py", "clock.py", "insights.py", "model.py", "const.py", "advice.py")
 
 
 def _load(name: str):

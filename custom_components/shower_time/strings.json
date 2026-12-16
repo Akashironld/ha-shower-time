@@ -235,6 +235,9 @@
       "legionella_last": {
         "name": "Last legionella heat-up"
       },
+      "advised_tank_temperature": {
+        "name": "Advised tank temperature"
+      },
       "heat_loss": {
         "name": "Tank heat loss"
       },
