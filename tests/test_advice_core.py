@@ -199,9 +199,53 @@ def test_too_much_demand_keeps_the_current_target() -> None:
 
 def test_too_few_days_is_still_learning() -> None:
     host = _Host()
-    a = _advice(host, _household(host, 20))
+    a = _advice(host, _household(host, 12))
     assert a.result["status"] == "learning"
-    assert a.result["advised"] is None and 15 <= a.result["days"] < 28
+    assert a.result["advised"] is None and 8 <= a.result["days"] < 14
+    assert a.result["days_needed"] == 14 and a.card()["days_needed"] == 14
+
+
+def _busy_day(host: _Host, days_ago: int) -> None:
+    """One day with an extra short shower (a visitor)."""
+    t = (NOW - timedelta(days=days_ago)).replace(hour=18, minute=0)
+    host.ledger.log.append({"start": t.isoformat(timespec="minutes"), "kind": "shower",
+                            "minutes": 4.0, "heat_kwh": 0.5, "electricity_kwh": 0.2})
+
+
+def test_from_two_weeks_a_provisional_advice_on_the_busiest_day() -> None:
+    host = _Host()
+    spans = _household(host, 20)
+    _busy_day(host, 5)
+    a = _advice(host, spans)
+    r = a.result
+    assert r["status"] == "ok" and r["provisional"] is True, r
+    assert 14 <= r["days"] < 28 and r["days_needed"] == 28
+    assert a.card()["provisional"] is True
+    # the busiest day sets it: the same household without that day needs less
+    calm = _Host()
+    c = _advice(calm, _household(calm, 20)).result
+    assert r["needed_minutes"] > c["needed_minutes"] and r["advised"] >= c["advised"]
+
+
+def test_in_the_first_weeks_one_day_that_ran_out_stops_a_lower_target() -> None:
+    # under 20 days one day is more than 5 %: how much that day needed is not known, so no lower advice yet
+    host = _Host()
+    spans = _household(host, 16)
+    host.usage.run_outs = [{"minute": _min(NOW - timedelta(days=4, hours=3))}]
+    r = _advice(host, spans).result
+    assert r["provisional"] is True and r["ran_out_days"] == 1
+    assert r["status"] == "ran_out" and r["advised"] == 60
+
+
+def test_after_four_weeks_one_busy_day_no_longer_sets_the_advice() -> None:
+    host = _Host()
+    spans = _household(host, 35)
+    _busy_day(host, 5)
+    r = _advice(host, spans).result
+    calm = _Host()
+    c = _advice(calm, _household(calm, 35)).result
+    assert r["status"] == "ok" and r["provisional"] is False and r["days_needed"] == 28
+    assert r["needed_minutes"] == c["needed_minutes"]          # the 95 %: one day in a month may need more
 
 
 def test_no_advice_while_the_sensor_heights_are_learned() -> None:

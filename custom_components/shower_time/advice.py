@@ -25,7 +25,8 @@ from .insights import ROOM_TEMP
 
 _LOGGER = logging.getLogger(__name__)
 
-DAYS_NEEDED = 28                # days with a booked cycle before there is advice
+DAYS_FIRST = 14                 # days with a booked cycle before there is a provisional advice (the busiest day)
+DAYS_NEEDED = 28                # ... and before it is the advice proper (95 % of the days)
 CYCLES_KEPT_DAYS = 90
 SPANS_KEPT_DAYS = 20
 SPAN_JOIN = 30                  # minutes: reheats this close are one (a reheat in pieces, a sensor gap in it)
@@ -180,7 +181,7 @@ class TankAdvice:
         self.cycles: list[dict] = []
         self.booked_until = 0                   # minute the last booked cycle ended (a reheat started)
         self.backfilled = False                 # the reheats of the whole history were read once
-        self.result: dict = {"status": LEARNING, "advised": None, "days": 0, "days_needed": DAYS_NEEDED}
+        self.result: dict = {"status": LEARNING, "advised": None, "days": 0, "days_needed": DAYS_FIRST}
 
     # ------------------------------------------------------------------ persistence
     def load(self, stored: dict | None) -> None:
@@ -299,7 +300,9 @@ class TankAdvice:
         current = self.current_target()
         valid = [c for c in self.cycles if c.get("valid")]
         days = len({c["day"] for c in valid})
-        base = {"advised": None, "current": current, "lower_by": None, "days": days, "days_needed": DAYS_NEEDED,
+        provisional = days < DAYS_NEEDED
+        base = {"advised": None, "current": current, "lower_by": None, "days": days,
+                "days_needed": DAYS_FIRST if days < DAYS_FIRST else DAYS_NEEDED, "provisional": provisional,
                 "schedule": self._schedule(), "tank_set": geo is not None,
                 "sensor_heights_learned": None if not geo or not geo.get("learn") else min(geo.get("n", 0), model.GEO_MIN_DRAWS),
                 "sensor_heights_needed": model.GEO_MIN_DRAWS, "legionella_overdue": h.legionella.overdue(),
@@ -309,7 +312,7 @@ class TankAdvice:
         # what is still being learned first (the card says so), then what the tank is heated to
         if geo and geo.get("learn") and geo.get("n", 0) < model.GEO_MIN_DRAWS:
             return {**base, "status": LEARNING_HEIGHTS}     # an advice on a misjudged tank is worse than none
-        if days < DAYS_NEEDED:
+        if days < DAYS_FIRST:
             return {**base, "status": LEARNING}
         if current is None:
             return {**base, "status": NO_FULL}
@@ -336,7 +339,7 @@ class TankAdvice:
 
         def need(t: float) -> tuple[float, float]:
             peak = percentile(list(daily_peaks(valid, lambda c: cycle_demand(c, kwh_per_minute, loss_per_h(t))).values()),
-                              PERCENTILE)
+                              1.0 if provisional else PERCENTILE)   # too few days for a 95 %: the busiest
             return peak, margin(peak, typical)
 
         sensed = h.estimate.shower_temp if h.estimate is not None else shower
@@ -404,6 +407,7 @@ class TankAdvice:
         s = r.get("saving") or {}
         return {"status": r.get("status"), "advised": r.get("advised"), "current": r.get("current"),
                 "lower_by": r.get("lower_by"), "days": r.get("days"), "days_needed": r.get("days_needed"),
+                "provisional": r.get("provisional"),
                 "sensor_heights_learned": r.get("sensor_heights_learned"),
                 "sensor_heights_needed": r.get("sensor_heights_needed"),
                 "tank_set": r.get("tank_set"), "saving_kwh": s.get("kwh"), "saving_cost": s.get("cost")}

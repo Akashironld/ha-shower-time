@@ -564,7 +564,7 @@ class AdvisedTankTemperatureSensor(ShowerTimeEntity, SensorEntity):
                                         "full_minutes_advised", "typical_full_minutes", "floor", "cold_water",
                                         "heat_loss_w_per_k", "heat_loss_source", "sensor_heights_learned",
                                         "sensor_heights_needed", "days_needed", "cycles", "ran_out_days",
-                                        "advised_winter", "tank_set", "schedule", "legionella_overdue"})
+                                        "advised_winter", "tank_set", "schedule", "legionella_overdue", "provisional"})
 
     def __init__(self, manager) -> None:
         super().__init__(manager, "advised_tank_temperature")

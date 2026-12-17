@@ -27,7 +27,7 @@ async def test_advice_is_set_up_from_the_history_and_kept(hass: HomeAssistant, d
     assert ent and reg.async_get(ent).disabled_by is not None
     main = hass.states.get(reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_shower_minutes"))
     card = main.attributes["temperature_advice"]
-    assert card["status"] == r["status"] and card["days_needed"] == 28 and card["advised"] is None
+    assert card["status"] == r["status"] and card["days_needed"] == 14 and card["advised"] is None
 
     data = await async_get_config_entry_diagnostics(hass, entry)
     assert data["advice"]["result"]["status"] == r["status"] and data["advice"]["backfilled"]

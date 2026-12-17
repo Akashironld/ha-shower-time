@@ -26,7 +26,8 @@ const T = {
         e_advice: "Temperature advice", adv: "Advice", adv_now: "now", adv_learning: "learning ({n}/{d} days)",
         adv_heights: "learning where the sensors sit ({n}/{d} showers)", adv_ran_out: "not lower, the tank ran out on some days",
         adv_tip: "Only advice: set it yourself in your heat pump's app. Keep heating the whole tank to the legionella temperature once a week.",
-        adv_tank: "Set your tank type for a more precise advice." },
+        adv_tank: "Set your tank type for a more precise advice.", adv_prov: "provisional",
+        adv_prov_tip: "Provisional: based on your busiest day until {d} days are measured." },
   nl: { title: "Douchetijd", min: "min", showers: "douches", shower1: "douche", water: "warm water",
         reheating: "WORDT OPGEWARMD", inuse: "DOUCHT NU", hotwater: "WARM WATER", filling: "BAD / EMMER", low: "BIJNA OP", shortat: "OP OM", fullat: "vol", enough: "genoeg voor vandaag", nextshower: "volgende douche", minleft: "min over", last24h: "laatste 24 u", tap: "kraan", reheat: "opwarmen", topbottom: "boven / onder", flowl: "debiet", showerat: "douche op", selflearning: "zelflerend",
         learning: "leert", updated: "bijgewerkt", today: "Vandaag", lastshower: "Laatste douche", cooling: "Afkoeling",
@@ -45,7 +46,8 @@ const T = {
         e_advice: "Temperatuuradvies", adv: "Advies", adv_now: "nu", adv_learning: "nog aan het leren ({n}/{d} dagen)",
         adv_heights: "leert waar de sensoren zitten ({n}/{d} douches)", adv_ran_out: "niet lager, het vat raakte soms leeg",
         adv_tip: "Alleen advies: stel het zelf in in de app van je warmtepomp. Blijf het hele vat wekelijks naar de legionellatemperatuur opwarmen.",
-        adv_tank: "Stel je vattype in voor een nauwkeuriger advies." },
+        adv_tank: "Stel je vattype in voor een nauwkeuriger advies.", adv_prov: "voorlopig",
+        adv_prov_tip: "Voorlopig: gebaseerd op je drukste dag tot er {d} dagen gemeten zijn." },
 };
 
 // Parts of the card that can be hidden with show_<part>: false. "compact: true" hides all but the tank and the
@@ -207,12 +209,13 @@ class ShowerTimeBase {
       } else if (Array.isArray(v.saving_kwh) && v.saving_kwh[1] > 0) {
         save = `\u2248 ${range(v.saving_kwh)} kWh ${this._t("peryear")}`;
       }
-      return { wait: false, text: `${this._t("adv")}: ${deg(v.advised)} (${this._t("adv_now")} ${deg(v.current)})${save ? ` \u00b7 ${save}` : ""}` };
+      const head = v.provisional ? `${this._t("adv")} (${this._t("adv_prov")})` : this._t("adv");
+      return { wait: false, text: `${head}: ${deg(v.advised)} (${this._t("adv_now")} ${deg(v.current)})${save ? ` \u00b7 ${save}` : ""}` };
     }
     if (v.status === "learning_sensor_heights") {
       return { wait: true, text: `${this._t("adv")}: ${fill("adv_heights", nn(v.sensor_heights_learned, 0), nn(v.sensor_heights_needed, 4))}` };
     }
-    if (v.status === "learning") return { wait: true, text: `${this._t("adv")}: ${fill("adv_learning", nn(v.days, 0), nn(v.days_needed, 28))}` };
+    if (v.status === "learning") return { wait: true, text: `${this._t("adv")}: ${fill("adv_learning", nn(v.days, 0), nn(v.days_needed, 14))}` };
     if (v.status === "ran_out") return { wait: true, text: `${this._t("adv")}: ${this._t("adv_ran_out")}` };
     return null;
   }
@@ -222,7 +225,8 @@ class ShowerTimeBase {
     const line = this._adviceLine(a);
     if (!line) return "";
     const v = a.temperature_advice;
-    const tip = `${this._t("adv_tip")}${v.tank_set === false ? ` ${this._t("adv_tank")}` : ""}`;
+    const prov = v.provisional && !line.wait ? ` ${this._t("adv_prov_tip").replace("{d}", nn(v.days_needed, 28))}` : "";
+    const tip = `${this._t("adv_tip")}${prov}${v.tank_set === false ? ` ${this._t("adv_tank")}` : ""}`;
     return `<div class="adv${line.wait ? " wait" : ""}" title="${tip}"><ha-icon icon="mdi:thermometer-check"></ha-icon><span>${line.text}</span></div>`;
   }
 
