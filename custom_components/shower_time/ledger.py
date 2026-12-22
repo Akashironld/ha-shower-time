@@ -31,6 +31,7 @@ class LedgerHost(Protocol):
     params: dict
     estimate: model.Estimate | None
     reheating: bool
+    heating: str | None                         # the reheat entity, when there is one
     showering: bool
     full_ref_avg: float | None                  # fill.FillLevel: the tank average at the last reheat
     price: str | None                           # price sensor
@@ -49,6 +50,7 @@ class LedgerHost(Protocol):
 
 _LOGGER = logging.getLogger(__name__)
 
+HIDDEN_DROP = 0.5             # without a reheat entity: less heat than this share of the minutes' worth was hidden
 REHEAT_LATE = 1.5             # a reheat this many times longer than the learned pace gives it: believe its own pace
 
 
@@ -277,8 +279,7 @@ class ShowerLedger:
         stopped = m.shower_stopped_at()               # a water meter saw the shower stop: the minutes stop too
         minutes = max(0.0, (min(now, stopped or now) - self.session_start).total_seconds() / 60)
         drawn = m.drawn_now()
-        heat = (drawn * m.volume * model.CP if drawn is not None
-                else model.shower_heat_kwh(m.estimate.per_minute, minutes, m.volume))
+        heat = self._shower_heat(m, minutes, m.estimate.per_minute, drawn)
         e = self._entry(m, self.session_start, "shower", minutes, heat, self.heat_price(m))
         return {"started": dt_util.as_local(self.session_start).isoformat(timespec="seconds"),
                 **{k: e[k] for k in ("minutes", "heat_kwh", "electricity_kwh", "cost")}}
@@ -309,13 +310,22 @@ class ShowerLedger:
                 "electricity_kwh": round(heat_kwh / self.cop(m), 2),
                 "cost": round(heat_kwh * price, 2) if price is not None else None, **extra}
 
+    @staticmethod
+    def _shower_heat(m: LedgerHost, minutes: float, per_minute: float, drawn: float | None) -> float:
+        """The heat (kWh) of a shower: what was measured leaving the tank (``drawn``, K) when that is known. Over the
+        days it adds up to what the reheats put back, so to the electricity meter; minutes x a shower minute came
+        out 45 % higher. Without a reheat entity a heat pump running during the shower goes unseen and hides most of
+        the drop: a drop far too small for the minutes does not count then."""
+        by_minutes = model.shower_heat_kwh(per_minute, minutes, m.volume)
+        if drawn is None:
+            return by_minutes
+        heat = drawn * m.volume * model.CP
+        return by_minutes if not m.heating and heat < HIDDEN_DROP * by_minutes else heat
+
     def _add(self, m: LedgerHost, start: datetime, minutes: float, per_minute: float,
              heat_price: float | None, source: str, kind: str = "shower", **extra) -> dict:
         price = heat_price if heat_price is not None else self._price_now(m)
-        # the heat that was measured leaving the tank (``drawn``, K) when there is one: over the days it adds up to
-        # what the reheats put back, so to the electricity meter. Minutes x a shower minute came out 45 % higher
-        drawn = extra.get("drawn")
-        heat = drawn * m.volume * model.CP if drawn is not None else model.shower_heat_kwh(per_minute, minutes, m.volume)
+        heat = self._shower_heat(m, minutes, per_minute, extra.get("drawn"))
         entry = self._entry(m, start, kind, minutes, heat, price, source=source, **extra)
         self.log = _recent(sorted(self.log + [entry], key=lambda e: e["start"]))
         if source == "live" and kind == "shower":        # a bath is other hot water in the totals (#10)
@@ -422,7 +432,9 @@ class ShowerLedger:
             est = model.estimate(m.params, d.top_start, d.bottom_start, volume=m.volume, shower_temp=m.shower_temp,
                                  month=local.month, doy=local.timetuple().tm_yday,
                                  ema=m.ema_on(local.date().isoformat()))
-            self._add(m, start, d.minutes, est.per_minute, heat_price, "history")
+            drop = model.draw_drop(m.params, rows, d)
+            self._add(m, start, d.minutes, est.per_minute, heat_price, "history",
+                      **({"drawn": round(drop, 2)} if drop > 0 else {}))
         self.note_currency(cur)
         self.backfilled = True
         first = dt_util.as_local(datetime.fromtimestamp(rows[0].minute * 60, timezone.utc))

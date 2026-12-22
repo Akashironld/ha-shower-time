@@ -233,8 +233,36 @@ async def test_a_shower_costs_the_heat_it_took(hass: HomeAssistant, entry, freez
     end = dt_util.utcnow()
     e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate, extra={"drawn": 5.0, "seen": []})
     assert e["heat_kwh"] == round(5.0 * 200 * 0.001163, 2) and e["cost"] == round(1.163 * 0.10, 2)
+    by_minutes = round(10 * m.estimate.per_minute * 200 * 0.001163, 2)
     e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate)
-    assert e["heat_kwh"] == round(10 * m.estimate.per_minute * 200 * 0.001163, 2)
+    assert e["heat_kwh"] == by_minutes
+    # no reheat entity: a heat pump running unseen during the shower hid the drop; with one, the drop is real
+    e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate, extra={"drawn": 0.5, "seen": []})
+    assert m.heating is None and e["heat_kwh"] == by_minutes
+    m.heating = "sensor.heat_pump"
+    e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate, extra={"drawn": 0.5, "seen": []})
+    assert e["heat_kwh"] == round(0.5 * 200 * 0.001163, 2)
+
+
+async def test_tight_does_not_flicker(hass: HomeAssistant, entry, monkeypatch) -> None:
+    """Tight starts below one shower to spare and ends only at a quarter shower more."""
+    from types import SimpleNamespace
+    from custom_components.shower_time import habits, insights
+    m, asked = entry.runtime_data, []
+    m.params["duration"] = {"v": 10.0, "n": 20}
+    spare = 11.0
+    def fake(_habits, *, margin, **_kw):
+        asked.append(margin)
+        return SimpleNamespace(tight=spare < margin)
+    monkeypatch.setattr(insights, "forecast", fake)
+    monkeypatch.setattr(insights, "habits_ready", lambda _h: True)
+    assert not m.routine.forecast().tight                 # 11 to spare: fine
+    spare = 9.0
+    assert m.routine.forecast().tight
+    spare = 11.0
+    assert m.routine.forecast().tight and m.routine.forecast().tight     # still, however often it is asked
+    spare = 13.0
+    assert not m.routine.forecast().tight and asked[-1] == 10.0 * habits.TIGHT_LEAVE
 
 
 async def test_a_cop_filled_in_is_used_and_the_old_default_means_learn(hass: HomeAssistant, deps) -> None:

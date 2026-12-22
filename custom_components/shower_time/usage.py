@@ -307,7 +307,8 @@ class UseTracker:
             shower_l = ws.litres_between(began, stopped)
             if after is not None and tail_l >= insights.WATER_TAIL_LITRES and shower_l > 0:
                 tail_k = use.drawn * tail_l / (tail_l + shower_l)   # its share of the heat, by the litres
-                tail, drawn = (*after, tail_k), use.drawn - tail_k
+                if tail_k >= insights.MIN_USE_K:           # less is not booked as a tap: it stays with the shower
+                    tail, drawn = (*after, tail_k), use.drawn - tail_k
             # the tank reports late: the minutes the water really ran (a meter total misses the first minute after a
             # quiet spell, so only a clear difference counts)
             ran = sum(max(0.0, min(b, stopped) - max(a, use.start)) for a, b in runs)
@@ -325,7 +326,7 @@ class UseTracker:
                 if minutes >= MIN_SHOWER_MINUTES:          # the pace of a whole shower: tells baths apart
                     self._remember_use("shower_rate", drawn / minutes)
                 self.h.fire_entry("shower_ended", entry)
-            if tail is not None and tail[2] >= insights.MIN_USE_K:
+            if tail is not None:
                 self.h.fire_entry("hot_water_used", self.h.ledger.other_ended(
                     self.h, "tap", _at(tail[0]), tail[1] - tail[0], tail[2] * self.h.volume * model.CP,
                     drawn=round(tail[2], 2), seen=["water_meter"], rule="tail"))

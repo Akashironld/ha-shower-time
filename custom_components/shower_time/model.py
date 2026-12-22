@@ -483,7 +483,7 @@ def find_draws(rows: list[Row]) -> list[Draw]:
     return out
 
 
-def _draw_drop(params: dict, rows: list[Row], d: Draw) -> float:
+def draw_drop(params: dict, rows: list[Row], d: Draw) -> float:
     """Tank average drop (K) of a draw: its start against the lowest point in the 10 minutes after it."""
     seg = [r for r in rows if d.start <= r.minute <= d.start + d.minutes + 10 and not r.heating]
     if not seg:
@@ -669,7 +669,7 @@ def learn(params: dict, rows: list[Row], *, volume: float, shower_temp: float, s
         else:
             drawn = tank_average(p, a.top_after, a.bottom_after) - tank_average(p, b.top_before, b.bottom_before)
         drawn -= p["loss"]["v"] * hours
-        drawn -= sum(_draw_drop(p, rows, d) for d in taps)      # washing up took a little heat too
+        drawn -= sum(draw_drop(p, rows, d) for d in taps)      # washing up took a little heat too
         cold = cold_at(b.start)
         if drawn > 0:
             s["flow"].append(drawn * volume / (minutes * (shower_temp - cold)))
