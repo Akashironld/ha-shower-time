@@ -11,7 +11,13 @@
 sensors of your hot water tank into minutes of showering — and gets better every night by learning from
 your own showers.
 
-<p align="center"><img src="assets/card-en.png" alt="The Shower time dashboard card" width="460"></p>
+<table align="center">
+<tr>
+<td align="center" valign="top"><img src="assets/card-en.png" alt="The default look: an instrument panel" width="270"><br><b>Default</b></td>
+<td align="center" valign="top"><img src="assets/card-copper-en.png" alt="The copper look: the tank itself" width="270"><br><b>Copper</b></td>
+<td align="center" valign="top"><img src="assets/card-classic-en.png" alt="The classic look, in the colours of your theme" width="270"><br><b>Classic</b></td>
+</tr>
+</table>
 
 - 🚿 **Shower time**, **showers left**, **hot water in litres** and **tank charge (%)**
 - ⏱️ **Live while you shower** — counts down between sensor readings and corrects itself on every reading
@@ -35,9 +41,9 @@ your own showers.
 - 📈 **Totals for the long run** (showers, minutes, electricity, cost), also in the energy dashboard
 - 🩺 **Health checks** in *Settings → Repairs*: a tank sensor that stopped reporting, top and bottom swapped,
   learning that keeps failing
-- 🎨 **Dashboard card included** (no separate download): an instrument-panel look with a cell tank, a ring with the
-  minutes left, showers left, a 24-hour graph (with your showers, baths and reheats shaded in) you can hover/touch,
-  and today's showers with cost. Prefer the previous look? Set `style: classic`
+- 🎨 **Dashboard card included** (no separate download), in three styles you pick in the card editor: the default
+  instrument panel with a ring and a 24-hour graph (your showers, baths and reheats shaded in), **Copper** with the tank
+  itself, its hot and cold water and a glowing coil, and **Classic** in the colours of your theme
 - ⚙️ **Easy setup**: pick the tank sensors; the rest is suggested from the same device
   (works out of the box with the Weheat integration)
 
@@ -411,13 +417,17 @@ compact: true
 show_tiles: true
 ```
 
-To keep the previous look:
+To pick another look (`copper` or `classic`):
 
 ```yaml
 type: custom:shower-time-card
 entity: sensor.hot_water_shower_time
 style: classic
 ```
+
+The default look:
+
+<p align="center"><img src="assets/card-en.png" alt="The default look (style: hud)" width="460"></p>
 
 The graph is filled from the tank sensors' history, so it is complete from the first day. Hover or touch it to read
 the value at any moment. The classic look (`style: classic`) looks like this:
@@ -548,7 +558,15 @@ Met live aftellen tijdens het douchen, een douchelogboek, kosten per douche (ook
 de prijs op het moment van opwarmen telt), vulgraad, "weer vol om" en een dashboardkaart. Volledig
 Nederlandstalig in Home Assistant.
 
-<p align="center"><img src="assets/card-nl.png" alt="De kaart Douchetijd" width="420"></p>
+<table align="center">
+<tr>
+<td align="center" valign="top"><img src="assets/card-nl.png" alt="De standaardkaart" width="340"><br><b>Standaard</b></td>
+<td align="center" valign="top"><img src="assets/card-copper-nl.png" alt="De kaart in de stijl Koper" width="340"><br><b>Koper</b></td>
+</tr>
+</table>
+
+De kaart heeft drie stijlen, te kiezen bij **Stijl** in de kaarteditor: het instrumentenpaneel (standaard), **Koper** met
+het vat zelf, het warme en koude water en een gloeiende spiraal, en **Klassiek** in de kleuren van je thema.
 
 **Installeren:** klik op de knop bovenaan. Die opent de repository in de **Marketplace** (Home Assistant 2026.11 en
 nieuwer) of in **HACS** op oudere versies (of zelf: ⋮ → **Aangepaste repositories** →

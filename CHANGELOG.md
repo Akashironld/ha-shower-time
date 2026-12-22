@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Improvements
+- **A new icon.** A shower head above warm and cold water, easier to recognise at a small size.
+
 ## v0.16.0 — A copper card, advice for the tank temperature and better forecasts
 
 **Recommended for everyone** — "Full again at" and the cost per shower are clearly closer to reality. New are a third card style and advice on how low the tank temperature can go.
