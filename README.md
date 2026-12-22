@@ -244,8 +244,9 @@ a full tank covers it, with a margin of 20 % or one usual shower, whichever is m
 
 - After **14 measured days** there is a *provisional* advice, based on your busiest day; after **28 days** it covers 95 %
   of the days.
-- It waits until the sensor heights are known or learned and a few complete reheats have been seen. It gives no lower
-  temperature when the tank ran out too often, or while a legionella heat-up is overdue.
+- It waits for a few complete reheats and, when a tank type is set and the sensor heights are being learned, for those
+  heights. Without a tank type the advice is less precise. It gives no lower temperature when the tank ran out too
+  often, or while a legionella heat-up is overdue.
 - It never goes below your shower temperature + 7 °C, nor above what the tank is heated to now.
 
 The card shows it on one line, and *Advised tank temperature* (off by default) has the details in its attributes. It is
