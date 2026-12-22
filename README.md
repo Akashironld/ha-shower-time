@@ -30,6 +30,8 @@ your own showers.
 - 💧 **Leak and insulation watch**: measures how much heat the tank loses while nothing happens, and notices a
   dripping hot tap or insulation that got worse
 - 🦠 **Legionella watch**: when was the whole tank last at 60 °C?
+- 🌡️ **Tank temperature advice**: how low the reheat temperature can go while you still have enough, and roughly what
+  that saves
 - 📈 **Totals for the long run** (showers, minutes, electricity, cost), also in the energy dashboard
 - 🩺 **Health checks** in *Settings → Repairs*: a tank sensor that stopped reporting, top and bottom swapped,
   learning that keeps failing
@@ -234,6 +236,22 @@ Both also show up in **Settings → Repairs** with what to check. The baseline n
 the statistics of the past 45 days on the first start). *Legionella heat-up overdue* turns on after 8 days without
 one. Both numbers can be changed under **Configure**.
 
+### Tank temperature advice
+
+How low can the tank's target temperature go while the hot water still lasts until the next reheat? Shower Time adds up
+what you use between two reheats (showers, other hot water, standing loss) and works out the lowest temperature at which
+a full tank covers it, with a margin of 20 % or one usual shower, whichever is more.
+
+- After **14 measured days** there is a *provisional* advice, based on your busiest day; after **28 days** it covers 95 %
+  of the days.
+- It waits until the sensor heights are known or learned and a few complete reheats have been seen. It gives no lower
+  temperature when the tank ran out too often, or while a legionella heat-up is overdue.
+- It never goes below your shower temperature + 7 °C, nor above what the tank is heated to now.
+
+The card shows it on one line, and *Advised tank temperature* (off by default) has the details in its attributes. It is
+**only advice**: Shower Time never sets your heat pump. Keep heating the whole tank to the legionella temperature
+once a week.
+
 ### Health checks
 
 In **Settings → Repairs** you get a notice when a tank sensor has not reported for two hours, when the bottom has
@@ -352,6 +370,7 @@ A few niche sensors start switched off (*Showers left*, *Hot water*, *Shower tem
 | `binary_sensor.<name>_raised_heat_loss` | the tank loses clearly more heat than it used to, or a drip pattern (`leak_like`) |
 | `sensor.<name>_last_legionella_heat_up` | the last time the whole tank was at the legionella temperature |
 | `binary_sensor.<name>_legionella_heat_up_overdue` | longer ago than the set number of days |
+| `sensor.<name>_advised_tank_temperature` | the lowest tank temperature that still covers your use (off by default); attributes: status, saving |
 | `sensor.<name>_learned_model` | diagnostic: everything learned so far |
 | `button.<name>_learn_now` | learn from the history right away |
 
@@ -375,6 +394,7 @@ Every part can be switched off, in the visual editor or in YAML. The editor also
 | `show_temps` | top and bottom temperature (at the height of the sensors on the tank drawing) | `true` |
 | `show_split` | *Since reheat* bar: left / showered / cooled | `true` (`false` with `copper`) |
 | `show_tiles` | tiles *Today*, *Last shower*, *Standing loss* | `true` |
+| `show_advice` | the tank temperature advice on one line (hidden in compact) | `true` |
 | `show_history` | last 24 hours (hover or touch to read values) | `true` (`false` with `copper`) |
 | `show_footer` | bottom line: flow, cold water, COP | `true` (`false` with `copper`) |
 | `language` | `en` or `nl`: the card's language, e.g. a Dutch wall tablet on an English account | your Home Assistant language |
@@ -563,6 +583,9 @@ hoeveel seconden het duurt tot er 10 liter in zit. Debiet = 600 ÷ seconden (75 
   heet het vat is) en ziet een druppelende warmwaterkraan aan het patroon: 's nachts koelt de onderkant gestaag
   sneller af dan de bovenkant. Melding onder *Instellingen → Reparaties*.
 - **Legionellawacht**: wanneer was het hele vat (boven én onder) voor het laatst 60 °C?
+- **Temperatuuradvies**: hoe laag de temperatuur van het vat kan terwijl jullie genoeg houden, en wat dat ongeveer
+  scheelt. Voorlopig na 14 gemeten dagen, volledig na 28. Alleen advies: de integratie stelt niets in, en het vat moet
+  wekelijks naar de legionellatemperatuur blijven gaan.
 - **Totalen** voor de lange termijn (douches, minuten, stroom, kosten), ook in het energiedashboard.
 - **Gezondheidscontroles** onder *Reparaties*: een sensor die niets meer geeft, boven en onder verwisseld, leren dat
   steeds mislukt.

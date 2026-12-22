@@ -1,3 +1,5 @@
 # Home Assistant level tests (tests/ha): a real Home Assistant in the test run. Pinned to the Home Assistant
-# version it brings (0.13.373 = Home Assistant 2026.10.2, Python 3.14); bump together with new HA releases.
+# version it brings (0.13.375 = Home Assistant 2026.10.4, Python 3.14); bump together with new HA releases.
 pytest-homeassistant-custom-component==0.13.375
+# comes along unpinned; the test package patches a function that is gone in 10.x, and then every test fails
+habluetooth==9.0.0

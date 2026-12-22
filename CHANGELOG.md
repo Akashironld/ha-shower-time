@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.16.0 — A copper card, advice for the tank temperature and better forecasts
 
-### New
+**Recommended for everyone** — "Full again at" and the cost per shower are clearly closer to reality. New are a third card style and advice on how low the tank temperature can go.
+
+### Improvements
+- **Advice for the tank temperature (#15).** Shower Time works out how low the reheat temperature can go while the hot water still lasts until the next reheat, and roughly what that saves in a year. A provisional advice comes after 14 measured days, the full one after 28. The card shows it on one line (`show_advice`); *Advised tank temperature* is a new sensor, off by default. It is only advice: Shower Time never sets your heat pump, and the weekly legionella heat-up stays needed.
 - **A third card style: Copper.** The tank itself, with a window, a copper coil and copper pipes. The water has the colours of the measured temperatures; the coil glows while the tank is heated and water flows while you shower. Choose it under **Style** in the card editor, or with `style: copper`. The other two styles stay as they are.
 - **Tight.** `forecast.tight` (also on *Enough for today*) says that the hot water covers an average day, but not one shower more. *Enough for today* itself works as before; the copper card shows it as *Tight*.
 
@@ -11,6 +14,9 @@
 - **A shower costs the heat it really took.** The cost came from the minutes times an average shower minute, which booked about 45 % too much on a real tank. It now follows the heat that left the tank, which matches the electricity meter. Showers already logged and the running totals are not changed.
 - **A small use at an odd hour is a tap when the bathroom sensor saw nothing.** This applies with a bathroom sensor that usually sees your showers and without a water meter. Such uses also lowered the threshold for the next one.
 - **Numbers in the card follow your language** (6,7 instead of 6.7 in Dutch).
+
+### After updating
+Update in HACS and restart Home Assistant. Your card keeps the style it has; choose *Copper* under **Style** in the card editor. Cost per shower will usually be lower than before, and the advice needs about two weeks of measured days; the days still in your Home Assistant history count.
 
 ## v0.15.2 — A full tank promises less, and the minutes hold up better (#10)
 
