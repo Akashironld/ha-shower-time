@@ -186,6 +186,57 @@ async def test_full_again_follows_the_pace_of_this_reheat(hass: HomeAssistant, e
     assert m.ledger.eta_full is None and m.ledger._heat_start is None
 
 
+async def test_full_again_does_not_believe_a_slow_start(hass: HomeAssistant, entry, freezer) -> None:
+    """Every reheat starts slowly: after 20 minutes at a third of the learned pace the forecast moved hours away
+    (194 minutes off on a real tank). The learned pace holds until the reheat runs well past its time."""
+    from types import SimpleNamespace
+    m = entry.runtime_data
+    m.params["reheat_rate"] = {"v": 0.3, "n": 10}
+    m.params["full_avg"] = 54.0
+    est = lambda avg: SimpleNamespace(average=avg, empty_at=30.0, per_minute=0.6)
+    avg = 36.0                                                # 18 K to go: 60 minutes
+    m.ledger._forecast(m, est(avg), True)
+    left = lambda: (m.ledger.eta_full - dt_util.now()).total_seconds() / 60
+    for _ in range(20):
+        freezer.tick(timedelta(minutes=1))
+        avg += 0.1
+        m.ledger._forecast(m, est(avg), True)
+    assert abs(left() - (54.0 - avg) / 0.3) < 0.5
+    for _ in range(75):                                       # 95 minutes in, still that slow: it is a slow one
+        freezer.tick(timedelta(minutes=1))
+        avg += 0.1
+        m.ledger._forecast(m, est(avg), True)
+    assert abs(left() - (54.0 - avg) / 0.1) < 0.5
+
+
+async def test_full_again_aims_at_the_usual_reheat(hass: HomeAssistant, entry, freezer) -> None:
+    """The weekly legionella heat-up pulls the learned average up; the target is what the daily reheats reach. Past
+    it nobody knows when the heat pump stops: no forecast."""
+    from types import SimpleNamespace
+    m = entry.runtime_data
+    m.params["reheat_rate"] = {"v": 0.3, "n": 10}
+    m.params["full_avg"] = 57.0
+    m.fill.fulls = [{"at": f"2026-10-1{i}T13:00:00-07:00", "state": [a, a], "avg": a}
+                    for i, a in enumerate((54.0, 54.4, 64.0, 53.8, 54.2))]
+    est = lambda avg: SimpleNamespace(average=avg, empty_at=30.0, per_minute=0.6)
+    m.ledger._forecast(m, est(42.2), True)
+    assert abs((m.ledger.eta_full - dt_util.now()).total_seconds() / 60 - 40) < 0.5
+    m.ledger._forecast(m, est(56.0), True)
+    assert m.ledger.eta_full is None and m.ledger.eta_one is not None
+
+
+async def test_a_shower_costs_the_heat_it_took(hass: HomeAssistant, entry, freezer) -> None:
+    """A shower is booked for the heat measured leaving the tank, as the electricity meter sees it at the reheat,
+    not for its minutes times a shower minute; without a measurement those still count."""
+    m = entry.runtime_data
+    m.ledger.tank_price = 0.10
+    end = dt_util.utcnow()
+    e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate, extra={"drawn": 5.0, "seen": []})
+    assert e["heat_kwh"] == round(5.0 * 200 * 0.001163, 2) and e["cost"] == round(1.163 * 0.10, 2)
+    e = m.ledger.shower_ended(m, end - timedelta(minutes=10), end, m.estimate)
+    assert e["heat_kwh"] == round(10 * m.estimate.per_minute * 200 * 0.001163, 2)
+
+
 async def test_a_cop_filled_in_is_used_and_the_old_default_means_learn(hass: HomeAssistant, deps) -> None:
     entry = await setup_entry(hass, {"cop": 3.0})
     m = entry.runtime_data

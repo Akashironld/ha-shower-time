@@ -274,6 +274,27 @@ async def test_washing_up_with_a_shower_s_heat_but_not_its_pace_is_a_tap(hass: H
     assert m.usage.use_stats["tap"] == [] and m.usage.use_stats["shower"] == []    # says nothing about a tap's heat
 
 
+async def test_little_heat_at_an_odd_hour_the_bathroom_did_not_see_is_a_tap(hass: HomeAssistant, deps, freezer) -> None:
+    """With a bathroom signal that saw this household's (evening) showers, a small use at midday it did not see is
+    a tap. It took just enough heat to pass for a shower, and each one let through lowered that threshold."""
+    hass.states.async_set(HUMIDITY, "60", {"unit_of_measurement": "%", "device_class": "humidity"})
+    entry = await setup_entry(hass, {"bathroom_sensor": HUMIDITY})
+    m = entry.runtime_data
+    for day in range(1, 8):
+        m.ledger.log.append({"start": (dt_util.now() - timedelta(days=day)).replace(hour=21).isoformat(timespec="minutes"),
+                             "kind": "shower", "minutes": 10.0, "heat_kwh": 1.8, "electricity_kwh": 0.8, "cost": None,
+                             "source": "live", "drawn": 8.0, "seen": ["bathroom"]})
+    m.ledger.log.sort(key=lambda e: e["start"])
+    await start_reading(hass, freezer)
+    avg = model.tank_average(m.params, 55.0, 50.0)
+    for _ in range(2):
+        avg -= 1.1
+        await step(hass, freezer, 2, 55.0, _bottom_for(m, avg))
+    await wait(hass, freezer, 12)
+    assert state(hass, "sensor.hot_water_showers_today") == "0"
+    assert m.ledger.other[-1]["rule"] == "weak" and m.usage.use_stats["shower"] == []
+
+
 async def test_a_slow_use_the_bathroom_signal_saw_is_a_shower(hass: HomeAssistant, deps, freezer) -> None:
     hass.states.async_set(HUMIDITY, "60", {"unit_of_measurement": "%", "device_class": "humidity"})
     entry = await setup_entry(hass, {"bathroom_sensor": HUMIDITY})

@@ -63,7 +63,8 @@ async def setup_entry(hass: HomeAssistant, options: dict | None = None, data: di
         options=options or {})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    # with the background tasks: on a busy machine the first 100 % (from the history) came after the test began
+    await hass.async_block_till_done(wait_background_tasks=True)
     return entry
 
 

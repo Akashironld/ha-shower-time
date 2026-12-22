@@ -471,6 +471,29 @@ def test_shortage_is_no_shortage_when_a_reheat_usually_comes_first():
     assert not afternoon.enough and afternoon.reheat_chance < 0.1   # past the usual reheat and still low: warn
 
 
+def test_tight_when_one_shower_more_would_not_fit():
+    h = evening_habits(14)
+    wd = datetime(2026, 9, 15).weekday()
+    ask = lambda now, hour=15.0: insights.forecast(h, weekday=wd, hour=hour, minutes_now=now, per_minute=0.6,
+                                                   loss_k_h=0.1, typical=10, margin=10)
+    need = ask(60).expected_minutes
+    assert ask(need + 14).enough and not ask(need + 14).tight       # room for one more
+    assert ask(need + 5).enough and ask(need + 5).tight             # enough for the average day only
+    assert not ask(need - 5).enough and not ask(need - 5).tight     # a shortage says more than tight
+    assert not ask(3, 23.5).tight                                   # today's showers are done
+    h["reheat"] = daily_reheats(14, 16)["reheat"]
+    assert not ask(need + 5).tight                                  # the usual reheat still comes
+
+
+def test_weak_shower_needs_a_signal_that_usually_sees_showers():
+    seen, drawn = [True] * 9 + [False], [8.0, 6.0, 9.0, 4.0, 10.0, 3.0, 7.0, 8.0, 6.5]
+    assert insights.weak_shower(1.6, False, seen, drawn)
+    assert not insights.weak_shower(1.6, True, seen, drawn)         # the hour this household showers
+    assert not insights.weak_shower(5.0, False, seen, drawn)        # a shower's heat
+    assert not insights.weak_shower(1.6, False, [True] * 5 + [False] * 5, drawn[:5])   # it misses half of them
+    assert not insights.weak_shower(1.6, False, [True] * 4, drawn[:4])                 # too few to tell
+
+
 def test_reheat_habits_need_a_week():
     h = evening_habits(14)
     h["reheat"] = daily_reheats(5, 13)["reheat"]

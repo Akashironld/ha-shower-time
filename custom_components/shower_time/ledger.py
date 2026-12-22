@@ -40,12 +40,16 @@ class LedgerHost(Protocol):
 
     def use_kind(self) -> str | None: ...
     def shower_stopped_at(self) -> datetime | None: ...
+    def usual_full_avg(self) -> float | None: ...
+    def drawn_now(self) -> float | None: ...
     def confirm_k(self) -> float: ...
     def fill_rate(self) -> float: ...
     def ema_on(self, day: str) -> float | None: ...
     def request_save(self) -> None: ...
 
 _LOGGER = logging.getLogger(__name__)
+
+REHEAT_LATE = 1.5             # a reheat this many times longer than the learned pace gives it: believe its own pace
 
 
 def _today() -> datetime:
@@ -220,9 +224,11 @@ class ShowerLedger:
     def _forecast(self, m: LedgerHost, est: model.Estimate, heating: bool) -> None:
         """When the tank is full again, and when it holds one shower, while a reheat runs.
 
-        The pace is the one this reheat shows, once it has run a while (a steady heat pump keeps its pace; the
-        learned average also holds slow and boosted reheats), blended with the learned pace in its first 20
-        minutes. The target is the usual tank average after a complete reheat."""
+        The pace is the learned one, over whole reheats. A reheat starts slowly (the coil warms the cold bottom
+        first, and the sensors see that late), so its own pace so far only counts when it is faster, or when the
+        reheat already runs well past the time the learned pace gave it. The target is the tank average the last
+        few daily reheats ended at: the learned ``full_avg`` is pulled up by the weekly legionella heat-up. Past
+        that target (a legionella heat-up) there is no telling when it stops: no forecast."""
         self.eta_full = self.eta_one = None
         now = dt_util.now()
         if not heating:
@@ -237,11 +243,17 @@ class ShowerLedger:
         live = (est.average - avg0) / minutes if minutes >= 8 and est.average > avg0 + 1 else None
         if live is None and learned is None:
             return
-        w = 1.0 if learned is None else (0.0 if live is None else min(1.0, minutes / 20))
-        pace = w * (live or 0.0) + (1 - w) * (learned or 0.0)
+        target = m.usual_full_avg() or m.params.get("full_avg") or (
+            m.params["full_temp"] - 1.0 if m.params.get("full_temp") else m.full_ref_avg)
+        if learned is None:
+            pace = live
+        elif live is None:
+            pace = learned
+        else:
+            late = bool(target) and minutes > REHEAT_LATE * (target - avg0) / learned
+            pace = live if late else max(learned, live)
         if pace <= 0:
             return
-        target = m.params.get("full_avg") or (m.params["full_temp"] - 1.0 if m.params.get("full_temp") else m.full_ref_avg)
         if target and target > est.average:
             self.eta_full = now + timedelta(minutes=(target - est.average) / pace)
         need = est.empty_at + m.params["duration"]["v"] * est.per_minute
@@ -258,13 +270,16 @@ class ShowerLedger:
         return self._add(m, start, minutes, est.per_minute, self.tank_price, "live", **(extra or {}))
 
     def running(self, m: LedgerHost, now: datetime) -> dict | None:
-        """The shower going on right now (once recognised as one): minutes so far and what that hot water cost."""
+        """The shower going on right now (once recognised as one): minutes so far, and the heat it took from the tank
+        so far with what that cost (as it is logged when it ends)."""
         if not m.showering or self.session_start is None or m.estimate is None or m.use_kind() != "shower":
             return None
         stopped = m.shower_stopped_at()               # a water meter saw the shower stop: the minutes stop too
         minutes = max(0.0, (min(now, stopped or now) - self.session_start).total_seconds() / 60)
-        e = self._entry(m, self.session_start, "shower", minutes,
-                        model.shower_heat_kwh(m.estimate.per_minute, minutes, m.volume), self.heat_price(m))
+        drawn = m.drawn_now()
+        heat = (drawn * m.volume * model.CP if drawn is not None
+                else model.shower_heat_kwh(m.estimate.per_minute, minutes, m.volume))
+        e = self._entry(m, self.session_start, "shower", minutes, heat, self.heat_price(m))
         return {"started": dt_util.as_local(self.session_start).isoformat(timespec="seconds"),
                 **{k: e[k] for k in ("minutes", "heat_kwh", "electricity_kwh", "cost")}}
 
@@ -297,8 +312,11 @@ class ShowerLedger:
     def _add(self, m: LedgerHost, start: datetime, minutes: float, per_minute: float,
              heat_price: float | None, source: str, kind: str = "shower", **extra) -> dict:
         price = heat_price if heat_price is not None else self._price_now(m)
-        entry = self._entry(m, start, kind, minutes, model.shower_heat_kwh(per_minute, minutes, m.volume), price,
-                            source=source, **extra)
+        # the heat that was measured leaving the tank (``drawn``, K) when there is one: over the days it adds up to
+        # what the reheats put back, so to the electricity meter. Minutes x a shower minute came out 45 % higher
+        drawn = extra.get("drawn")
+        heat = drawn * m.volume * model.CP if drawn is not None else model.shower_heat_kwh(per_minute, minutes, m.volume)
+        entry = self._entry(m, start, kind, minutes, heat, price, source=source, **extra)
         self.log = _recent(sorted(self.log + [entry], key=lambda e: e["start"]))
         if source == "live" and kind == "shower":        # a bath is other hot water in the totals (#10)
             t = self.totals

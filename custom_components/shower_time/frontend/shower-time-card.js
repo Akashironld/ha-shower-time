@@ -16,7 +16,7 @@ const T = {
         nohist: "no history yet \u2014 fills in by itself", unavailable: "Not available", cold: "cold water", cop: "COP",
         pick: "Pick the 'Shower time' sensor of the Hot Water Shower Time integration.",
         sensed: "sensed", you: "you shower at",
-        e_entity: "Sensor", e_title: "Title", e_style: "Style", e_style_hud: "New (instrument panel)", e_style_classic: "Classic", e_compact: "Compact (e.g. a wall tablet)", e_tank: "Tank",
+        e_entity: "Sensor", e_title: "Title", e_style: "Style", e_style_hud: "New (instrument panel)", e_style_classic: "Classic", e_style_copper: "Copper (the tank)", e_compact: "Compact (e.g. a wall tablet)", e_tank: "Tank",
         e_temps: "Temperatures", e_split: "Since reheat", e_tiles: "Today / last shower / standing loss",
         e_history: "Last 24 hours", e_footer: "Footer (flow, cold water, COP)", e_problems: "Warnings (leak, legionella)",
         e_language: "Language", e_time_format: "Time format", e_auto: "Like Home Assistant",
@@ -27,7 +27,11 @@ const T = {
         adv_heights: "learning where the sensors sit ({n}/{d} showers)", adv_ran_out: "not lower, the tank ran out on some days",
         adv_tip: "Only advice: set it yourself in your heat pump's app. Keep heating the whole tank to the legionella temperature once a week.",
         adv_tank: "Set your tank type for a more precise advice.", adv_prov: "provisional",
-        adv_prov_tip: "Provisional: based on your busiest day until {d} days are measured." },
+        adv_prov_tip: "Provisional: based on your busiest day until {d} days are measured.",
+        cu_title: "Hot water", cu_top: "top", cu_bottom: "bottom", cu_unit: "minutes of showering", cu_unit1: "minute of showering",
+        cu_for: "enough for {n} showers", cu_for1: "enough for one shower", cu_for0: "not enough for a shower",
+        cu_run: "showering for {n} min", cu_last: "Shower", cu_heating: "HEATING", cu_tight: "TIGHT", cu_enough: "ENOUGH", cu_heat: "Heating", cu_since: "since", cu_busy: "under way",
+        cu_full: "full around", cu_heated: "Last heated", cu_until: "until" },
   nl: { title: "Douchetijd", min: "min", showers: "douches", shower1: "douche", water: "warm water",
         reheating: "WORDT OPGEWARMD", inuse: "DOUCHT NU", hotwater: "WARM WATER", filling: "BAD / EMMER", low: "BIJNA OP", shortat: "OP OM", fullat: "vol", enough: "genoeg voor vandaag", nextshower: "volgende douche", minleft: "min over", last24h: "laatste 24 u", tap: "kraan", reheat: "opwarmen", topbottom: "boven / onder", flowl: "debiet", showerat: "douche op", selflearning: "zelflerend",
         learning: "leert", updated: "bijgewerkt", today: "Vandaag", lastshower: "Laatste douche", cooling: "Afkoeling",
@@ -36,7 +40,7 @@ const T = {
         nohist: "nog geen historie \u2014 vult zich vanzelf", unavailable: "Niet beschikbaar", cold: "koud water", cop: "COP",
         pick: "Kies de sensor 'Douchetijd' van de integratie Hot Water Shower Time.",
         sensed: "gemeten", you: "jullie douchen op",
-        e_entity: "Sensor", e_title: "Titel", e_style: "Stijl", e_style_hud: "Nieuw (instrumentenpaneel)", e_style_classic: "Klassiek", e_compact: "Compact (bijv. een wandtablet)", e_tank: "Vat",
+        e_entity: "Sensor", e_title: "Titel", e_style: "Stijl", e_style_hud: "Nieuw (instrumentenpaneel)", e_style_classic: "Klassiek", e_style_copper: "Koper (het vat)", e_compact: "Compact (bijv. een wandtablet)", e_tank: "Vat",
         e_temps: "Temperaturen", e_split: "Sinds opwarmen", e_tiles: "Vandaag / laatste douche / afkoeling",
         e_history: "Laatste 24 uur", e_footer: "Onderregel (debiet, koud water, COP)", e_problems: "Waarschuwingen (lek, legionella)",
         e_language: "Taal", e_time_format: "Tijdnotatie", e_auto: "Zoals Home Assistant",
@@ -47,14 +51,20 @@ const T = {
         adv_heights: "leert waar de sensoren zitten ({n}/{d} douches)", adv_ran_out: "niet lager, het vat raakte soms leeg",
         adv_tip: "Alleen advies: stel het zelf in in de app van je warmtepomp. Blijf het hele vat wekelijks naar de legionellatemperatuur opwarmen.",
         adv_tank: "Stel je vattype in voor een nauwkeuriger advies.", adv_prov: "voorlopig",
-        adv_prov_tip: "Voorlopig: gebaseerd op je drukste dag tot er {d} dagen gemeten zijn." },
+        adv_prov_tip: "Voorlopig: gebaseerd op je drukste dag tot er {d} dagen gemeten zijn.",
+        cu_title: "Warm water", cu_top: "boven", cu_bottom: "onder", cu_unit: "minuten douchen", cu_unit1: "minuut douchen",
+        cu_for: "genoeg voor {n} douches", cu_for1: "genoeg voor \u00e9\u00e9n douche", cu_for0: "te weinig voor een douche",
+        cu_run: "al {n} min onder de douche", cu_last: "Douche", cu_heating: "WARMT OP", cu_tight: "KRAP", cu_enough: "GENOEG", cu_heat: "Opwarmen", cu_since: "sinds", cu_busy: "bezig",
+        cu_full: "vol rond", cu_heated: "Laatst opgewarmd", cu_until: "tot" },
 };
 
 // Parts of the card that can be hidden with show_<part>: false. "compact: true" hides all but the tank and the
 // minutes; a show_<part> set explicitly always wins (e.g. compact with show_tiles: true).
 const SECTIONS = ["tank", "temps", "split", "tiles", "advice", "history", "footer", "problems"];   // problems stay in compact
 const COMPACT_HIDES = ["temps", "split", "tiles", "advice", "history", "footer"];
-const showDefault = (config, part) => !(config && config.compact && COMPACT_HIDES.indexOf(part) >= 0);
+const COPPER_HIDES = ["split", "history", "footer"];    // the copper look is about the tank: these can be switched on
+const showDefault = (config, part) => !(config && ((config.compact && COMPACT_HIDES.indexOf(part) >= 0) ||
+  (config.style === "copper" && COPPER_HIDES.indexOf(part) >= 0)));
 const shows = (config, part) => {
   const v = config ? config["show_" + part] : undefined;
   return v === undefined || v === null ? showDefault(config, part) : !!v;
@@ -63,8 +73,8 @@ const lang2 = (hass) => ((hass && ((hass.locale && hass.locale.language) || hass
 
 const fmt = (v, d = 0) => (v === null || v === undefined || isNaN(v)) ? "\u2014" : Number(v).toFixed(d);
 
-// The card keeps its state and logic in two "looks" (plain classes, not elements): the HUD panel (default) and the
-// classic card of v0.14.0 (style: classic). The element only picks one per config and forwards to it.
+// The card keeps its state and logic in "looks" (plain classes, not elements): the HUD panel (default), the copper
+// tank (style: copper) and the classic card of v0.14.0 (style: classic). The element only picks one per config and forwards to it.
 class ShowerTimeBase {
   constructor(host) { this.host = host; }
   get shadowRoot() { return this.host.shadowRoot; }
@@ -158,9 +168,15 @@ class ShowerTimeBase {
   }
 
 
+  _num(v, d) {
+    if (v === null || v === undefined || isNaN(v)) return "\u2014";
+    return Number(v).toLocaleString(this._locale(), { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+
+
   _flow(f) {
     const g = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.volume === "gal";
-    return g ? `${fmt(f / 3.785, 1)} gal/min` : `${fmt(f, 1)} L/min`;
+    return g ? `${this._num(f / 3.785, 1)} gal/min` : `${this._num(f, 1)} L/min`;
   }
 
 
@@ -470,8 +486,8 @@ class ShowerTimeHud extends ShowerTimeBase {
     const loss = a.standing_loss_per_day;
     const cool = loss ? `<div class="tile" style="--ac:var(--st-amber)">
         <div class="tl"><ha-icon icon="mdi:thermometer-minus"></ha-icon>${this._t("cooling")}</div>
-        <div class="tv">${nn(this._money(loss.cost, a, lang), `${fmt(loss.kwh_electricity, 1)} kWh`)} <small>${this._t("perday")}</small></div>
-        <div class="ts">${loss.cost_year !== null && loss.cost_year !== undefined ? `\u2248 ${a.currency_symbol || a.currency || "\u20ac"} ${loss.cost_year} ${this._t("peryear")}` : `${fmt(loss.kwh_heat, 1)} kWh`}</div></div>` : "";
+        <div class="tv">${nn(this._money(loss.cost, a, lang), `${this._num(loss.kwh_electricity, 1)} kWh`)} <small>${this._t("perday")}</small></div>
+        <div class="ts">${loss.cost_year !== null && loss.cost_year !== undefined ? `\u2248 ${a.currency_symbol || a.currency || "\u20ac"} ${loss.cost_year} ${this._t("peryear")}` : `${this._num(loss.kwh_heat, 1)} kWh`}</div></div>` : "";
     return `<div class="tiles">${today}<div class="tile" style="--ac:var(--st-blue)"><div class="tl"><ha-icon icon="mdi:shower-head"></ha-icon>${this._t("lastshower")}</div>${last}</div>${cool}</div>`;
   }
 
@@ -510,7 +526,7 @@ class ShowerTimeHud extends ShowerTimeBase {
     const sub = learned ? `${this._t("selflearning")} \u00b7 ${this._t("updated")} ${learned.toLocaleDateString(lang, { day: "numeric", month: "short" })}`
       : `${this._t("selflearning")} \u00b7 ${this._t("learning")}`;
     const sensed = a.shower_temperature === null || a.shower_temperature === undefined ? ""
-      : (a.shower_temperature_mode === "sensed" ? ` \u00b7 ${this._t("you")} ${fmt(this._deg(a.shower_temperature), 1)}\u00b0`
+      : (a.shower_temperature_mode === "sensed" ? ` \u00b7 ${this._t("you")} ${this._num(this._deg(a.shower_temperature), 1)}\u00b0`
         : ` \u00b7 ${this._t("showerat")} ${fmt(this._deg(a.shower_temperature))}\u00b0`);
     const nextAt = fc && fc.next_shower_at ? `${this._t("nextshower")} ~${hhmm(fc.next_shower_at)}` : "";
     const scale = this._config.compact ? 0.75 : 1;
@@ -533,7 +549,7 @@ class ShowerTimeHud extends ShowerTimeBase {
         ${this._show("tiles") ? this._tiles(a, lang) : ""}
         ${this._show("advice") ? this._advice(a) : ""}
         ${this._show("history") ? `<div class="hist"><div class="hh"><span>${this._t("last24h")}</span><span class="pk">${nextAt}</span></div>${this._sparkline(300, 72)}</div>` : ""}
-        ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${fmt(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
+        ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${this._num(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
     this._first = false;
     const pk = this.shadowRoot.querySelector(".pk");
     if (pk && !nextAt && this._peak !== null && this._peak !== undefined) pk.textContent = `${this._t("max")} ${fmt(this._peak)} ${this._t("min")}`;
@@ -829,8 +845,8 @@ class ShowerTimeClassic extends ShowerTimeBase {
     const loss = a.standing_loss_per_day;
     const cool = loss ? `<div class="tile">
         <div class="tl"><ha-icon icon="mdi:thermometer-minus"></ha-icon>${this._t("cooling")}</div>
-        <div class="tv">${nn(this._money(loss.cost, a, lang), `${fmt(loss.kwh_electricity, 1)} kWh`)} <small>${this._t("perday")}</small></div>
-        <div class="ts">${loss.cost_year !== null && loss.cost_year !== undefined ? `\u2248 ${a.currency_symbol || a.currency || "\u20ac"} ${loss.cost_year} ${this._t("peryear")}` : `${fmt(loss.kwh_heat, 1)} kWh`}</div></div>` : "";
+        <div class="tv">${nn(this._money(loss.cost, a, lang), `${this._num(loss.kwh_electricity, 1)} kWh`)} <small>${this._t("perday")}</small></div>
+        <div class="ts">${loss.cost_year !== null && loss.cost_year !== undefined ? `\u2248 ${a.currency_symbol || a.currency || "\u20ac"} ${loss.cost_year} ${this._t("peryear")}` : `${this._num(loss.kwh_heat, 1)} kWh`}</div></div>` : "";
     return `<div class="tiles">${today}<div class="tile"><div class="tl"><ha-icon icon="mdi:shower-head"></ha-icon>${this._t("lastshower")}</div>${last}</div>${cool}</div>`;
   }
 
@@ -863,7 +879,7 @@ class ShowerTimeClassic extends ShowerTimeBase {
       : `${this._t("selflearning")} \u00b7 ${this._t("learning")}`;
     const showers = a.showers === 1 ? this._t("shower1") : this._t("showers");
     const sensed = a.shower_temperature_mode === "sensed"
-      ? ` \u00b7 ${this._t("you")} ${fmt(this._deg(a.shower_temperature), 1)}\u00b0` : "";
+      ? ` \u00b7 ${this._t("you")} ${this._num(this._deg(a.shower_temperature), 1)}\u00b0` : "";
 
     this._clickable = true;
     this._shell().innerHTML = `
@@ -885,7 +901,7 @@ class ShowerTimeClassic extends ShowerTimeBase {
         ${this._show("tiles") ? this._tiles(a, lang) : ""}
         ${this._show("advice") ? this._advice(a) : ""}
         ${this._show("history") ? `<div class="hist"><div class="hh"><span>${this._t("last24")}</span><span class="pk"></span></div>${this._sparkline(300, 52, color)}</div>` : ""}
-        ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${fmt(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
+        ${this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${sensed} \u00b7 ${this._t("cold")} \u2248 ${fmt(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${this._num(a.cop_heat_pump != null ? a.cop_heat_pump : a.cop, 1)}</div>` : ""}`;
     const pk = this.shadowRoot.querySelector(".pk");
     if (pk && this._peak !== null && this._peak !== undefined) pk.textContent = `${this._t("max")} ${fmt(this._peak)} ${this._t("min")}`;
     this._bindHover();
@@ -1008,6 +1024,292 @@ class ShowerTimeClassic extends ShowerTimeBase {
   }
 }
 
+// The copper look: a tank with a window, a copper coil and copper pipes. The water has the colours of the measured
+// temperatures, with the boundary between hot and cold where the two sensors put it. The drawing is made once and
+// afterwards only its colours, texts and classes change, so nothing restarts or flickers while the numbers move.
+class ShowerTimeCopper extends ShowerTimeHud {
+  getCardSize() { return (this._config && this._config.compact ? 5 : 8) + ["split", "history"].filter((p) => this._show(p)).length; }
+
+  // Heights in px measured on a 360 px wide card, as for the default look.
+  getGridOptions() {
+    let px = 30;                                                 // header and padding, less the slack below
+    if (this._config) {
+      const st = this._hass && this._hass.states[this._config.entity];
+      const problems = (st && st.attributes.problems && this._show("problems") && st.attributes.problems.length) || 0;
+      px += (this._show("tank") ? (this._config.compact ? 300 : 342) : 120) + problems * 40 + (this._show("split") ? 60 : 0) +
+        (this._show("tiles") ? 78 : 0) + (this._adviceShown() ? 26 : 0) + (this._show("history") ? 120 : 0) + (this._show("footer") ? 26 : 0);
+      const cols = this._config.grid_options && this._config.grid_options.columns;
+      if (typeof cols === "number" && cols > 6 && !this._config.compact) px += 44;     // the tank grows to 400 px wide
+    } else px += 420;
+    return { columns: 6, min_columns: 4, rows: "auto", min_rows: Math.ceil((px + 8) / 64) };
+  }
+
+
+  // Colour of water of this temperature (Celsius).
+  _water(t) {
+    const W = [[12, 9, 44, 92], [24, 27, 104, 170], [32, 92, 122, 172], [38, 196, 116, 122], [44, 236, 104, 54], [53, 255, 150, 60], [64, 255, 214, 130]];
+    let a = W[0], b = W[W.length - 1];
+    for (let i = 1; i < W.length; i++) if (t <= W[i][0]) { a = W[i - 1]; b = W[i]; break; }
+    const f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+    return `rgb(${[1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * f)).join(",")})`;
+  }
+
+
+  // Temperature over the height of the tank (0 bottom, 1 top) and the height of the boundary between hot and cold.
+  // The bottom sensor tells where the boundary is while it sits near it; once that sensor reads cold the boundary is
+  // somewhere above it, and the fill level says how far. Without a bottom sensor there is only the fill level.
+  _layers(a, share) {
+    const num = (v) => typeof v === "number" && !isNaN(v);
+    const h = a.sensor_heights || {}, ht = num(h.top) ? h.top : 0.72, hb = num(h.bottom) ? h.bottom : 0.33, w = 0.05;
+    const top = num(a.top_temperature) ? a.top_temperature : 50;
+    const cold = Math.min(num(a.cold_water) ? a.cold_water : 12, top - 1);
+    let z = share >= 0.97 ? -0.4 : 1 - share;
+    if (num(a.bottom_temperature)) {
+      const f = Math.max(0.02, Math.min(0.995, (a.bottom_temperature - cold) / (top - cold)));
+      const seen = hb - w * Math.log(f / (1 - f));
+      z = f > 0.93 ? -0.4 : (f < 0.08 ? Math.max(seen, Math.min(ht - 2 * w, 1 - share)) : seen);
+    }
+    return { z, at: (y) => cold + (top - cold) / (1 + Math.exp(-(y - z) / w)) };
+  }
+
+
+  // The fixed drawing. 364 x 348; the water stands from y 76 (top) to 280. The pipes run on to the right, past the
+  // drawing, to the edge of a wide card.
+  _drawing(a) {
+    const n = this._id(), u = (k) => `url(#${n}${k})`, far = 1600;
+    const grad = (k, stops, attrs) => `<linearGradient id="${n}${k}" ${attrs || ""}>${stops.map((s) =>
+      `<stop offset="${s[0]}" stop-color="${s[1]}"${s[2] === undefined ? "" : ` stop-opacity="${s[2]}"`}/>`).join("")}</linearGradient>`;
+    const V = 'x2="0" y2="1"', COPPER = [[0, "#5d2f17"], [0.3, "#f3b98d"], [0.5, "#c0733f"], [1, "#4a2411"]];
+    const range = (k) => Array.from({ length: k }, (_, i) => i);
+    let back = "", front = "", glow = "";
+    range(5).forEach((k) => {
+      const y = 206 + k * 13.5, f = `M71 ${y}C71 ${y + 13} 159 ${y + 19} 159 ${y + 6}`;
+      const p = (d, dy, col, op, width) => `<path d="${d}" transform="translate(0 ${dy})" stroke="${col}" stroke-opacity="${op}" stroke-width="${width}"/>`;
+      back += p(`M159 ${y + 6}C159 ${y - 3} 71 ${y + 4} 71 ${y + 13.5}`, 0, "#3a2417", 0.75, 5.5);
+      front += p(f, 2.5, "#000", 0.35, 7.5) + p(f, 0, "#7d431f", 1, 7) + p(f, -0.8, "#cf8450", 1, 4) + p(f, -1.9, "#ffdcbb", 0.8, 1.2);
+      glow += p(f, 0, "#ffb057", 1, 6) + p(f, -1, "#fff3d6", 1, 2.4);
+    });
+    const plumes = [78, 92, 104, 118, 131, 144, 153].map((x, k) =>
+      `<path class="rise" style="animation-delay:-${((k * 1.37) % 3.6).toFixed(2)}s" d="M${x} ${210 + (k % 3) * 14}q5 -9 0 -18t0 -18"/>`).join("");
+    const bubbles = range(12).map((k) =>
+      `<circle class="rise" style="animation-delay:-${((k * 0.83) % 3.6).toFixed(2)}s" cx="${72 + ((k * 37) % 86)}" cy="${150 + ((k * 29) % 110)}" r="${(1 + (k % 3) * 0.7).toFixed(1)}"/>`).join("");
+    // the probes sit at the height of the sensors; their readings stay clear of the pipe above and the minutes below
+    const num = (v) => typeof v === "number" && !isNaN(v), hts = a.sensor_heights || {};
+    const yOf = (v, dflt) => 76 + 204 * (1 - Math.max(0.03, Math.min(0.97, num(v) ? v : dflt)));
+    const two = num(a.bottom_temperature), y0 = yOf(hts.top, 0.72), y1 = yOf(hts.bottom, 0.33);
+    const l1 = Math.max(80, Math.min(196, y1)), l0 = Math.max(56, Math.min(two ? l1 - 26 : 196, y0));
+    const probe = (k, y, ly) => `<path d="M150 ${y}H214" stroke="#000" stroke-opacity=".5" stroke-width="4"/><path d="M150 ${y}H172" stroke="#dfe6ee" stroke-width="3.4"/>
+      <path d="M172 ${y}H196L206 ${ly}H214" stroke="#94a3b8" stroke-width="1.2" fill="none"/><circle cx="214" cy="${ly}" r="2.2" fill="#e2e8f0"/>
+      <text x="223" y="${ly + 6}"><tspan data-r="t${k}" class="deg"></tspan><tspan dx="7" class="where">${this._t(k ? "cu_bottom" : "cu_top")}</tspan></text>`;
+    const probes = this._show("temps") ? `<g stroke-linecap="round">${probe(0, y0, l0)}${two ? probe(1, y1, l1) : ""}</g>` : "";
+    return `<svg class="vat" data-r="vat" viewBox="0 0 364 348" role="img"><defs>
+      <linearGradient id="${n}w" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="76" y2="280">${range(33).map((k) => `<stop data-r="w" offset="${k / 32}"/>`).join("")}</linearGradient>
+      ${grad("m", [[0, "#0f1115"], [0.1, "#2b3038"], [0.24, "#6d7683"], [0.31, "#8b95a3"], [0.42, "#4c545f"], [0.72, "#282d35"], [0.93, "#121419"], [1, "#23272e"]])}
+      ${grad("k", [[0, "#fff", 0.26], [0.5, "#fff", 0.03], [1, "#000", 0.3]], V)}${grad("f", [[0, "#000", 0], [1, "#000", 0.6]], V)}
+      ${grad("r", [[0, "#000", 0.62], [0.2, "#000", 0.12], [0.45, "#fff", 0.09], [0.75, "#000", 0.12], [1, "#000", 0.58]])}
+      ${grad("e", [[0, "#07080a"], [0.55, "#23272e"], [1, "#9aa4b1"]], V)}${grad("g", [[0, "#fff", 0.42], [1, "#fff", 0]], 'x1="0" x2="1" y1="0" y2=".25"')}
+      ${grad("v", COPPER, V)}${grad("h", COPPER)}
+      <radialGradient id="${n}a"><stop data-r="hot" stop-opacity=".36"/><stop offset=".55" data-r="hot" stop-opacity=".1"/><stop offset="1" data-r="hot" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${n}b"><stop data-r="low" stop-opacity=".5"/><stop offset="1" data-r="low" stop-opacity="0"/></radialGradient>
+      <clipPath id="${n}c"><rect x="59" y="76" width="112" height="204" rx="38"/></clipPath>
+      <filter id="${n}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter>
+      <filter id="${n}l" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+      <ellipse cx="115" cy="170" rx="185" ry="180" fill="${u("a")}"/><ellipse cx="118" cy="329" rx="112" ry="15" fill="${u("b")}"/>
+      <ellipse cx="115" cy="327" rx="80" ry="8" opacity=".75" filter="${u("s")}"/>
+      <path d="M180 296H${far}V305H180Z" fill="${u("v")}"/><path d="M110.5 40V26Q110.5 13.5 123 13.5H${far}V22.5H126Q119.5 22.5 119.5 29V40Z" fill="${u("v")}"/><rect x="110.5" y="27" width="9" height="14" fill="${u("h")}"/>
+      <g class="on-use flow" fill="none" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"><path d="M115 40V27Q115 18 124 18H${far}" stroke="#fff0cf"/><path d="M${far} 300.5H188" stroke="#a9dcff"/></g>
+      <g fill="${u("v")}" stroke="#2b1408" stroke-width=".6"><rect x="188" y="292.5" width="10" height="16" rx="2"/><rect x="214" y="10" width="9" height="16" rx="2"/></g>
+      <g fill="#14161a"><rect x="58" y="314" width="16" height="13" rx="3"/><rect x="156" y="314" width="16" height="13" rx="3"/></g>
+      <path d="M36 66C36 46 70 38 115 38S194 46 194 66V294C194 312 160 320 115 320S36 312 36 294Z" fill="${u("m")}"/>
+      <path d="M36 66C36 46 70 38 115 38S194 46 194 66C186 73 156 77 115 77S44 73 36 66Z" fill="${u("k")}"/>
+      <g fill="none"><path d="M36 66.5C44 73.5 74 77.5 115 77.5S186 73.5 194 66.5" stroke="#000" stroke-opacity=".55" stroke-width="1.4"/><path d="M36 68.5C44 75.5 74 79.5 115 79.5S186 75.5 194 68.5" stroke="#fff" stroke-opacity=".16"/></g>
+      <path d="M36 262H194V294C194 312 160 320 115 320S36 312 36 294Z" fill="${u("f")}"/><path d="M36 292C44 300 74 304 115 304S186 300 194 292" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.3"/>
+      <rect x="105" y="33" width="20" height="9" rx="2.5" fill="${u("h")}" stroke="#2b1408" stroke-width=".6"/>
+      <rect data-r="halo" x="51" y="68" width="128" height="220" rx="45" opacity=".5" filter="${u("l")}"/>
+      <rect x="53" y="70" width="124" height="216" rx="44" fill="#0b0c0f"/><rect x="54" y="71" width="122" height="214" rx="43" fill="none" stroke="${u("e")}" stroke-width="3"/><rect x="57.5" y="74.5" width="115" height="207" rx="39.5" fill="none" stroke="#c9a36a" stroke-opacity=".35" stroke-width="2"/>
+      <g clip-path="${u("c")}"><rect x="59" y="76" width="112" height="204" fill="${u("w")}"/><ellipse cx="115" cy="92" rx="40" ry="30" fill="#fff" opacity=".2" filter="${u("l")}"/>
+        <g data-r="edge"><g class="sway"><ellipse cx="115" cy="0" rx="62" ry="10" fill="#ffd2ae" opacity=".3"/><path d="M53 0A62 10 0 0 0 177 0" fill="none" stroke="#ffe9d6" stroke-opacity=".6" stroke-width="1.3"/></g></g>
+        <g fill="none" stroke-linecap="round">${back}</g><ellipse class="on-heat" cx="115" cy="240" rx="52" ry="34" fill="#ff8a3c" filter="${u("l")}" style="--o:.55"/>
+        <g fill="none" stroke-linecap="round">${front}</g><g class="on-heat" fill="none" stroke-linecap="round">${glow}</g>
+        <g class="on-heat" fill="none" stroke="#ffe2b4" stroke-width="2.2" stroke-linecap="round">${plumes}</g><g class="on-use" fill="#fff" fill-opacity=".8">${bubbles}</g>
+        <rect x="59" y="76" width="112" height="204" fill="${u("r")}"/><rect x="59" y="76" width="112" height="204" rx="38" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="9" filter="${u("s")}"/>
+        <path d="M75 100C78 88 90 82 101 81C88 96 84 130 84 178S86 250 92 266C78 254 71 236 71 178S72 112 75 100Z" fill="${u("g")}" opacity=".75"/><path d="M160 118V232" stroke="#fff" stroke-opacity=".2" stroke-width="2.5" stroke-linecap="round"/></g>
+      <path d="M163 127h8M163 178h8M163 229h8" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>${probes}
+      <text data-r="min" class="min" x="346" y="263" text-anchor="end"></text><text data-r="unit" class="unit" x="346" y="283" text-anchor="end"></text></svg>`;
+  }
+
+
+  // Status: what happens now first, then whether it lasts. Returns [text, "r,g,b"].
+  _status(a, m, low, live, n) {
+    const fc = a.forecast, ORANGE = "251,146,60", BLUE = "56,189,248", RED = "248,113,113", AMBER = "251,191,36", GREEN = "74,222,128";
+    if (a.reheating) return [this._t("cu_heating"), ORANGE];
+    if (m < low) return [this._t("low"), RED];
+    if (live) {
+      const kind = this._useKind(a);
+      return [this._t(kind === "shower" ? "inuse" : (kind === "fill" ? "filling" : "hotwater")), BLUE];
+    }
+    if (fc && fc.enough === false && fc.runs_out_at) return [`${this._t("shortat")} ${this._time(new Date(fc.runs_out_at))}`, AMBER];
+    if (n < 2 || (fc && fc.tight)) return [this._t("cu_tight"), AMBER];
+    return [this._t("cu_enough"), GREEN];
+  }
+
+
+  // Two tiles: the last shower, and the reheat (going on: since when and full around when; else when it last ran).
+  _tiles(a, lang) {
+    const day = (d) => (d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString(lang, { weekday: "short" })} `);
+    const at = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : day(d) + this._time(d); };
+    const tile = (label, value) => `<div class="tile"><div class="tl">${label}</div><div class="tv">${value}</div></div>`;
+    const l = a.last, s = a.since_reheat || {};
+    const cost = l ? this._money(l.cost, a, lang) : null;
+    const last = l ? tile(`${this._t("cu_last")}, ${at(l.start)}`, `${l.estimated ? "\u2248 " : ""}${this._num(l.minutes)} ${this._t("min")}${cost ? `, ${cost.replace(" ", "\u00a0")}` : ""}`)
+      : tile(this._t("lastshower"), this._t("none"));
+    if (a.reheating) {
+      const since = s.last_top_up_at ? ` ${this._t("cu_since")} ${at(s.last_top_up_at)}` : "";
+      const five = 5 * 60 * 1000, full = a.reheat_full_at ? new Date(Math.round(Date.parse(a.reheat_full_at) / five) * five) : null;
+      return `<div class="tiles">${last}${tile(this._t("cu_heat") + since, full && !isNaN(full) ? `${this._t("cu_full")} ${this._time(full)}` : this._t("cu_busy"))}</div>`;
+    }
+    const ups = s.top_ups || [], up = ups.length ? ups[ups.length - 1] : null;
+    let done = a.full_reference_at;
+    if (up && up.until && (!done || Date.parse(up.until) > Date.parse(done))) done = up.until;
+    return `<div class="tiles">${last}${tile(this._t("cu_heated"), done ? `${this._t("cu_until")} ${at(done)}` : "\u2014")}</div>`;
+  }
+
+
+  setConfig(config) {
+    this._built = null;                                          // another language or other parts: draw it again
+    super.setConfig(config);
+  }
+
+
+  _put(ref, html) {                                              // touch the page only when something changed
+    if (this._was[ref] === html) return false;
+    this._was[ref] = html;
+    this._ref[ref].innerHTML = html;
+    return true;
+  }
+
+
+  _render() {
+    if (!this.shadowRoot || !this._config || !this._hass) return;
+    const st = this._hass.states[this._config.entity], card = this._shell();
+    if (!st || st.state === "unavailable" || st.state === "unknown") {
+      this._clickable = false;
+      this._built = null;
+      card.classList.remove("live");
+      card.innerHTML = `<div class="na">${st ? this._t("unavailable") : this._t("pick")}</div>`;
+      return;
+    }
+    const a = st.attributes, m = parseFloat(st.state), lang = this._locale(), hts = a.sensor_heights || {};
+    const num = (v) => typeof v === "number" && !isNaN(v), tank = this._show("tank");
+    const shape = [this._lang(), hts.top, hts.bottom, num(a.bottom_temperature)].join("|");
+    if (this._built !== shape) {                                 // the first time, or the sensors sit elsewhere now
+      this._built = shape;
+      card.classList.toggle("compact", !!this._config.compact);
+      card.innerHTML = `<div class="head"><span class="ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></span>
+          <div class="ht"><div class="title" data-r="title"></div><div class="sub" data-r="sub"></div></div><span class="tag" data-r="tag"></span></div>
+        <div data-r="problems"></div>${tank ? this._drawing(a) : `<div class="plain"><span data-r="min" class="min"></span> <span data-r="unit" class="unit"></span></div>`}
+        <div class="rest" data-r="rest"></div>`;
+      this._was = {}; this._ref = {}; this._many = { w: [], hot: [], low: [] };
+      card.querySelectorAll("[data-r]").forEach((e) => {
+        const k = e.getAttribute("data-r");
+        if (this._many[k]) this._many[k].push(e); else this._ref[k] = e;
+      });
+      this._ref.title.textContent = this._config.title || this._t("cu_title");
+    }
+    this._clickable = true;
+    const low = nn(a.low_threshold, 10), live = !!a.showering && this._useKind(a) !== "coil";
+    const n = Math.max(0, Math.floor(nn(a.showers, m / (a.typical_shower_minutes || 10))));
+    const status = this._status(a, m, low, live, n);
+    this._ref.tag.style.cssText = `color:rgb(${status[1]});background:rgba(${status[1]},.15);border-color:rgba(${status[1]},.28)`;
+    this._ref.tag.textContent = status[0];
+    const run = live && this._useKind(a) === "shower" && a.current_shower ? Math.floor(nn(a.current_shower.minutes, 0)) : 0;
+    this._ref.sub.textContent = run > 0 ? this._t("cu_run").replace("{n}", run) : n > 1 ? this._t("cu_for").replace("{n}", this._num(n)) : this._t(n ? "cu_for1" : "cu_for0");
+    this._ref.min.textContent = this._num(m);
+    this._ref.unit.textContent = this._t(Math.round(m) === 1 ? "cu_unit1" : "cu_unit");
+
+    if (tank) {
+      const pct = nn(a.fill_percent, a.full_reference_minutes ? (m / a.full_reference_minutes) * 100 : null);
+      const share = Math.max(0, Math.min(1, num(pct) ? pct / 100 : nn(a.hot_fraction, 0)));
+      const p = this._layers(a, share), hot = this._water(nn(a.top_temperature, 50)), cool = this._water(p.at(0.15)), y = 280 - 204 * p.z;
+      this._many.w.forEach((e, k) => e.setAttribute("stop-color", this._water(p.at(1 - k / 32))));
+      this._many.hot.forEach((e) => e.setAttribute("stop-color", hot));
+      this._many.low.forEach((e) => e.setAttribute("stop-color", cool));
+      this._ref.halo.setAttribute("fill", hot);
+      this._ref.edge.setAttribute("transform", `translate(0 ${y.toFixed(1)})`);
+      this._ref.edge.style.opacity = y > 280 ? 0 : 1;
+      card.classList.toggle("live", live);
+      this._ref.vat.classList.toggle("heat", !!a.reheating);
+      this._ref.vat.classList.toggle("use", live);
+      const deg = (t) => `${this._num(this._deg(t), 1)}\u00b0`, two = num(a.bottom_temperature);
+      if (this._ref.t0) this._ref.t0.textContent = deg(a.top_temperature);
+      if (this._ref.t1) this._ref.t1.textContent = deg(a.bottom_temperature);
+      this._ref.vat.setAttribute("aria-label", `${this._num(m)} ${this._ref.unit.textContent}, ${this._t("cu_top")} ${deg(a.top_temperature)}${two ? `, ${this._t("cu_bottom")} ${deg(a.bottom_temperature)}` : ""}`);
+    }
+
+    const fc = a.forecast, next = fc && fc.next_shower_at ? `${this._t("nextshower")} ~${this._time(new Date(fc.next_shower_at))}` : "";
+    const shown = a.shower_temperature === null || a.shower_temperature === undefined ? ""
+      : ` \u00b7 ${this._t(a.shower_temperature_mode === "sensed" ? "you" : "showerat")} ${fmt(this._deg(a.shower_temperature))}\u00b0`;
+    this._put("problems", this._show("problems") ? this._problems(a) : "");
+    const redrawn = this._put("rest", (this._show("tiles") ? this._tiles(a, lang) : "") + (this._show("split") ? this._split(a) : "") +
+      (this._show("advice") ? this._advice(a) : "") +
+      (this._show("history") ? `<div class="hist"><div class="hh"><span>${this._t("last24h")}</span><span>${next}</span></div>${this._sparkline(300, 72)}</div>` : "") +
+      (this._show("footer") ? `<div class="foot">${this._flow(a.flow)}${shown} \u00b7 ${this._t("cold")} \u2248 ${this._num(this._deg(a.cold_water))}\u00b0 \u00b7 ${this._t("cop")} ${this._num(nn(a.cop_heat_pump, a.cop), 1)}</div>` : ""));
+    if (redrawn) this._bindHover();
+  }
+
+
+  // The parts it shares with the default look (since reheat, graph, warnings) get this look's colours and shapes.
+  _style() {
+    return super._style().replace("</style>", `
+      ha-card { --st-bg: #17181b; --st-border: rgba(255,255,255,.07); --st-border0: rgba(255,255,255,.12); --st-grid: rgba(255,255,255,.06);
+                --st-text: #e2e8f0; --st-num: #f8fafc; --st-dim: #94a3b8; --st-cyan: #fb923c; --st-hot: #fb923c; --st-blue: #38bdf8; --st-violet: #fb923c;
+                --st-amber: #fbbf24; --st-danger: #f87171; --st-teal: #2dd4bf;
+                background: #17181b; background: linear-gradient(150deg, rgba(251,146,60,.09), rgba(255,255,255,.015) 48%), #17181b;
+                border: 1px solid var(--st-border); border-radius: 18px; padding: 0; box-shadow: none;
+                font-family: Roboto, "Segoe UI", system-ui, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+      ha-card::before, ha-card::after { content: none; }
+      ha-card.live { --st-border: rgba(56,189,248,.25); }
+      .na { padding: 18px; }
+      .head { align-items: center; padding: 16px 18px 0; }
+      .ico { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1.5px solid rgba(251,146,60,.67); color: #fb923c; display: grid; place-items: center;
+             background: radial-gradient(circle at 50% 35%, rgba(251,146,60,.2), rgba(251,146,60,.05) 70%); }
+      .ico svg { width: 19px; }
+      .title { font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--st-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sub { font-size: 11.5px; letter-spacing: 0; line-height: 1.4; }
+      .tag { font-size: 11.5px; font-weight: 600; letter-spacing: .3px; line-height: 1.4; padding: 3px 10px; border-radius: 99px; }
+      .problems { margin: 12px 18px 0; } .problem { border-radius: 10px; border-color: rgba(251,191,36,.3); background: rgba(251,191,36,.08); }
+      .vat { display: block; width: 100%; max-width: 400px; margin: 0 auto; overflow: visible; }
+      .compact .vat { max-width: 285px; margin-bottom: 8px; }
+      .vat text { font-family: inherit; }
+      .min { font-size: 70px; font-weight: 300; letter-spacing: -3px; fill: var(--st-num); color: var(--st-num); line-height: 1.1; }
+      .unit { font-size: 13.5px; fill: #a3afc0; color: #a3afc0; }
+      .deg { font-size: 18px; font-weight: 500; fill: #f1f5f9; } .where { font-size: 12.5px; fill: var(--st-dim); }
+      .plain { padding: 6px 18px 14px; } .plain .unit { margin-left: 8px; }
+      .rest { position: relative; padding: 0 18px; } .rest > :last-child { margin-bottom: 18px; }
+      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 0; }
+      .tile { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05); border-radius: 14px; padding: 10px 13px; }
+      .tl { display: block; font-size: 11.5px; letter-spacing: 0; } .tv { font-size: 16px; font-weight: 600; margin-top: 0; line-height: 1.4; }
+      .sh, .hh, .legend { letter-spacing: 0; font-size: 11.5px; }
+      .sbar, .sbar i { border-radius: 99px; } .left { background: #fb923c; } .sbar .left { box-shadow: 0 0 8px rgba(251,146,60,.4); } .cool { background: #64748b; }
+      .d { border-radius: 50%; } .tip { border-radius: 8px; }
+      .on-heat, .on-use { opacity: 0; transition: opacity .6s; }
+      .heat .on-heat { opacity: var(--o, 1); } .use .on-use { opacity: 1; }
+      .flow path { stroke-dasharray: 14 22; }
+      @media (prefers-reduced-motion: no-preference) {
+        @keyframes cuflow { to { stroke-dashoffset: -36; } }
+        @keyframes curise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .75; } 100% { transform: translateY(-78px); opacity: 0; } }
+        @keyframes cusway { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
+        .use .flow path { animation: cuflow 1s linear infinite; }
+        .heat .on-heat .rise, .use .on-use .rise { animation: curise 3.6s ease-out infinite; }
+        .sway { transform-box: fill-box; transform-origin: center; animation: cusway 5s ease-in-out infinite alternate; }
+        .compact .sway { animation: none; }
+      }
+    </style>`);
+  }
+}
+
+const LOOKS = { hud: ShowerTimeHud, classic: ShowerTimeClassic, copper: ShowerTimeCopper };
+
 class ShowerTimeCard extends HTMLElement {
   static getConfigElement() { return document.createElement("shower-time-card-editor"); }
 
@@ -1020,7 +1322,7 @@ class ShowerTimeCard extends HTMLElement {
   setConfig(config) {
     if (!config.entity) throw new Error("entity is required (the 'Shower time' sensor)");
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
-    const Look = config.style === "classic" ? ShowerTimeClassic : ShowerTimeHud;
+    const Look = LOOKS[config.style] || ShowerTimeHud;
     const fresh = !this._look || this._look.constructor !== Look;
     if (fresh) {                                  // another look: start clean, nothing of the old one stays
       if (this._look) this._look._dead = true;
@@ -1046,16 +1348,16 @@ class ShowerTimeCardEditor extends HTMLElement {
   setConfig(config) { this._config = config; this._render(); }
   set hass(hass) { this._hass = hass; this._render(); }
 
-  // The toggles show what the card really shows. Switching "compact" resets the parts to its preset, and a part
+  // The toggles show what the card really shows. Switching "compact", or to or from copper, resets the parts to its preset, and a part
   // that matches the preset is left out of the YAML, so the configuration stays short.
   _changed(value) {
     const prev = this._config || {};
     const v = Object.assign({}, value);
-    if (!!v.compact !== !!prev.compact) SECTIONS.forEach((p) => { delete v["show_" + p]; });
+    if (!!v.compact !== !!prev.compact || (v.style === "copper") !== (prev.style === "copper")) SECTIONS.forEach((p) => { delete v["show_" + p]; });
     else SECTIONS.forEach((p) => { if (v["show_" + p] === showDefault(v, p)) delete v["show_" + p]; });
     if (!v.compact) delete v.compact;
     if (!v.title) delete v.title;
-    if (v.style !== "classic") delete v.style;
+    if (v.style === "hud" || !LOOKS[v.style]) delete v.style;
     if (!v.language || v.language === "auto") delete v.language;
     if (!v.time_format || v.time_format === "auto") delete v.time_format;
     this._config = v;
@@ -1071,7 +1373,7 @@ class ShowerTimeCardEditor extends HTMLElement {
       this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
       this.appendChild(this._form);
     }
-    const data = Object.assign({}, this._config, { compact: !!this._config.compact, style: this._config.style === "classic" ? "classic" : "hud",
+    const data = Object.assign({}, this._config, { compact: !!this._config.compact, style: LOOKS[this._config.style] ? this._config.style : "hud",
       language: this._config.language || "auto", time_format: this._config.time_format || "auto" });
     SECTIONS.forEach((p) => { data["show_" + p] = shows(this._config, p); });
     this._form.hass = this._hass;
@@ -1080,7 +1382,7 @@ class ShowerTimeCardEditor extends HTMLElement {
       { name: "entity", required: true, selector: { entity: { filter: { integration: "shower_time", domain: "sensor" } } } },
       { name: "title", selector: { text: {} } },
       { name: "style", selector: { select: { mode: "dropdown", options: [
-        { value: "hud", label: t.e_style_hud }, { value: "classic", label: t.e_style_classic }] } } },
+        { value: "hud", label: t.e_style_hud }, { value: "copper", label: t.e_style_copper }, { value: "classic", label: t.e_style_classic }] } } },
       { name: "compact", selector: { boolean: {} } },
       { type: "grid", name: "", schema: [
         { name: "language", selector: { select: { mode: "dropdown", options: [

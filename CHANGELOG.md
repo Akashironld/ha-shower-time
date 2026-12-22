@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **A third card style: Copper.** The tank itself, with a window, a copper coil and copper pipes. The water has the colours of the measured temperatures; the coil glows while the tank is heated and water flows while you shower. Choose it under **Style** in the card editor, or with `style: copper`. The other two styles stay as they are.
+- **Tight.** `forecast.tight` (also on *Enough for today*) says that the hot water covers an average day, but not one shower more. *Enough for today* itself works as before; the copper card shows it as *Tight*.
+
+### Fixes
+- **"Full again at" no longer jumps hours away.** Every reheat starts slowly, and the forecast took that slow start for its pace; its target was also pulled up by the weekly legionella heat-up. On a real tank the average error over seven reheats fell from 41 to 5 minutes. Once a reheat goes past the usual temperature (a legionella heat-up) there is no forecast.
+- **A shower costs the heat it really took.** The cost came from the minutes times an average shower minute, which booked about 45 % too much on a real tank. It now follows the heat that left the tank, which matches the electricity meter. Showers already logged and the running totals are not changed.
+- **A small use at an odd hour is a tap when the bathroom sensor saw nothing.** This applies with a bathroom sensor that usually sees your showers and without a water meter. Such uses also lowered the threshold for the next one.
+- **Numbers in the card follow your language** (6,7 instead of 6.7 in Dutch).
+
 ## v0.15.2 — A full tank promises less, and the minutes hold up better (#10)
 
 **For everyone on 0.15.1 with a tank type or sensor heights set** — the card now shows fewer minutes for a full tank, closer to what the showers really take. Everyone else gets the sturdier fill level and the richer diagnostics file.

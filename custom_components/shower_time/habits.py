@@ -13,6 +13,8 @@ from homeassistant.util import dt as dt_util
 from . import insights, model
 from .const import LOG_DAYS
 
+TIGHT_LEAVE = 1.25              # tight (less than one shower to spare) ends at this many showers to spare: no flicker
+
 
 class HabitsHost(Protocol):
     ledger: Any                                 # ledger.ShowerLedger: the shower log and its coverage
@@ -35,6 +37,7 @@ class Habits:
         self.reheat_log: dict[str, list[int]] = {}  # local day -> hours in which a reheat started
         self.reheat_since: str | None = None        # first day the reheat log is complete from
         self._last_reheat_start: datetime | None = None
+        self._tight = False                         # the last forecast was tight
 
     @callback
     def update(self) -> None:
@@ -110,9 +113,12 @@ class Habits:
         if self.h.reheating:                          # being filled: count on what it holds when full
             minutes = max(minutes, self.h.ref_minutes() or 0.0)
         now = dt_util.now()
-        return insights.forecast(self.habits, weekday=now.weekday(), hour=now.hour + now.minute / 60,
-                                 minutes_now=minutes, per_minute=e.per_minute, loss_k_h=self.h.loss_k_h(),
-                                 typical=self.h.params["duration"]["v"])
+        typical = self.h.params["duration"]["v"]
+        f = insights.forecast(self.habits, weekday=now.weekday(), hour=now.hour + now.minute / 60,
+                              minutes_now=minutes, per_minute=e.per_minute, loss_k_h=self.h.loss_k_h(),
+                              typical=typical, margin=typical * (TIGHT_LEAVE if self._tight else 1.0))
+        self._tight = f.tight
+        return f
 
     def forecast_attrs(self) -> dict | None:
         """Today's forecast with clock times instead of hours (for attributes and notifications)."""
@@ -121,7 +127,7 @@ class Habits:
             return None
         now = dt_util.now()
         day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        return {"enough": f.enough, "expected_minutes": f.expected_minutes, "available_minutes": f.available_minutes,
+        return {"enough": f.enough, "tight": f.tight, "expected_minutes": f.expected_minutes, "available_minutes": f.available_minutes,
                 "reheat_chance": f.reheat_chance,
                 "runs_out_at": (day + timedelta(hours=f.runs_out_at)).isoformat(timespec="minutes")
                 if f.runs_out_at is not None else None,

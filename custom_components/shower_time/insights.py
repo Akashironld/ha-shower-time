@@ -134,19 +134,23 @@ class Forecast:
     runs_out_at: float | None        # hour of the day (e.g. 21.4) the hot water would run out without a reheat
     next_shower_at: float | None     # hours from now until the next likely shower (today or tomorrow)
     reheat_chance: float | None = None   # chance of a reheat before it runs out (None: not learned yet)
+    tight: bool = False              # enough for a usual day, but not when today takes ``margin`` minutes more
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def forecast(habits: dict, *, weekday: int, hour: float, minutes_now: float, per_minute: float, loss_k_h: float,
-             typical: float) -> Forecast:
+             typical: float, margin: float = 0.0) -> Forecast:
     """``hour`` is the current local time as a float (21.5 = 21:30); ``per_minute`` the tank average drop per
     shower minute (K/min) and ``loss_k_h`` the standing loss (K/h), both from the model.
 
     Most heat pumps and boilers reheat on their own (on a schedule, or when the tank runs low). When this
     household's tank is usually reheated in the hours before the shortage, it is not one: ``enough`` stays True
-    and ``reheat_chance`` says how likely that reheat is."""
+    and ``reheat_chance`` says how likely that reheat is.
+
+    What is expected is an average: half the days take more. ``tight`` says that it is enough, but that ``margin``
+    more minutes (one shower) would not be."""
     today = expected_by_hour(habits, weekday)
     tomorrow = expected_by_hour(habits, (weekday + 1) % 7)
     lost_per_hour = loss_k_h / per_minute if per_minute > 0 else 0.0     # shower minutes lost per hour of waiting
@@ -168,9 +172,12 @@ def forecast(habits: dict, *, weekday: int, hour: float, minutes_now: float, per
             break
     chance = reheat_chance(habits, hour, runs_out) if runs_out is not None else None
     enough = runs_out is None or (chance is not None and chance >= REHEAT_LIKELY)
+    tight = (margin > 0 and enough and need >= threshold and
+             not forecast(habits, weekday=weekday, hour=hour, minutes_now=minutes_now - margin, per_minute=per_minute,
+                          loss_k_h=loss_k_h, typical=typical).enough)
     return Forecast(expected_minutes=round(need, 1), available_minutes=round(max(0.0, available), 1),
                     enough=enough, runs_out_at=round(runs_out, 2) if runs_out is not None else None,
-                    next_shower_at=nxt, reheat_chance=round(chance, 2) if chance is not None else None)
+                    next_shower_at=nxt, reheat_chance=round(chance, 2) if chance is not None else None, tight=tight)
 
 
 # --------------------------------------------------------------------------- reheat habits
@@ -254,6 +261,9 @@ PACE_BOTTOM_ABOVE_COLD = 15.0  # ... and while the bottom is this far above the 
                                # of the heat a shower takes (a second shower shows little at the sensors)
 PACE_READING_MINUTES = 3.0    # ... and when the tank was read at least this often: with sparser readings the start
                               # and end of a use are minutes off, and so is its pace (a Weheat reports every 2)
+WEAK_SHARE = 0.5              # less than this share of the household's usual shower heat is little (see ``weak_shower``)
+WEAK_MIN_SEEN = 5             # ... known from at least this many showers the bathroom signal saw
+WEAK_SEEN_SHARE = 0.7         # ... and it saw at least this share of the recent showers
 UNSEEN_SHOWER_RUN = 6.0       # with a bathroom signal and a water meter, a use the bathroom signal did not see is a
                               # shower only when the meter saw a shower's flow this long without a break: a kitchen tap
                               # runs as steadily for a few minutes (washing up: 4), and in a nearly empty tank its heat
@@ -484,6 +494,16 @@ def short_shower(drawn: float, minutes: float, usual_time: bool, signal_seen: bo
     if signal_seen is False:
         return False
     return usual_time and drawn >= SHORT_SHOWER_K and minutes >= SHORT_SHOWER_MINUTES
+
+
+def weak_shower(drawn: float, usual_time: bool, seen: list[bool], seen_drawn: list[float]) -> bool:
+    """With a bathroom signal and no water meter: a use the signal did not see, that took little heat for this
+    household, outside the hours it showers. That is a tap: the threshold follows the smallest showers logged, so
+    each one let through made the next one easier. ``seen``: did the signal see the recent showers (it must have
+    shown it usually does); ``seen_drawn``: the heat (K) of those it saw."""
+    if usual_time or len(seen_drawn) < WEAK_MIN_SEEN or sum(seen) < WEAK_SEEN_SHARE * len(seen):
+        return False
+    return drawn < WEAK_SHARE * statistics.median(seen_drawn)
 
 
 def learn_confirm_k(showers: list[float], taps: list[float]) -> float:

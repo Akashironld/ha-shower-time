@@ -374,6 +374,13 @@ class ShowerTimeManager:
     def shower_stopped_at(self) -> datetime | None:
         return self.usage.shower_stopped_at()
 
+    def drawn_now(self) -> float | None:
+        """The heat the use going on took from the tank so far (K of the tank average)."""
+        return self.use.drawn if self.use is not None else None
+
+    def usual_full_avg(self) -> float | None:
+        return self.fill.usual_avg()
+
     def confirm_k(self) -> float:
         return self.usage.confirm_k()
 

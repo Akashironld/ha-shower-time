@@ -369,14 +369,14 @@ Every part can be switched off, in the visual editor or in YAML. The editor also
 | Option | Part | Default |
 |---|---|---|
 | `title` | your own title | *Shower time* |
-| `style` | `hud`: the instrument-panel look (always dark); `classic`: the previous card, which follows your dashboard theme | `hud` |
+| `style` | `hud`: the instrument-panel look (always dark); `copper`: the tank itself, with the water in the colours of its temperatures (always dark); `classic`: the previous card, which follows your dashboard theme | `hud` |
 | `compact` | hide everything except the tank, the ring and the readouts — handy on a wall tablet | `false` |
 | `show_tank` | tank graphic (cells, or the liquid tank in *Classic*) filled to the charge level | `true` |
 | `show_temps` | top and bottom temperature (at the height of the sensors on the tank drawing) | `true` |
-| `show_split` | *Since reheat* bar: left / showered / cooled | `true` |
+| `show_split` | *Since reheat* bar: left / showered / cooled | `true` (`false` with `copper`) |
 | `show_tiles` | tiles *Today*, *Last shower*, *Standing loss* | `true` |
-| `show_history` | last 24 hours (hover or touch to read values) | `true` |
-| `show_footer` | bottom line: flow, cold water, COP | `true` |
+| `show_history` | last 24 hours (hover or touch to read values) | `true` (`false` with `copper`) |
+| `show_footer` | bottom line: flow, cold water, COP | `true` (`false` with `copper`) |
 | `language` | `en` or `nl`: the card's language, e.g. a Dutch wall tablet on an English account | your Home Assistant language |
 | `time_format` | `24` or `12`: the clock in the card | your profile's time format |
 | `show_problems` | warnings: possible leak, raised heat loss, late legionella heat-up, silent sensor (also in compact) | `true` |
@@ -403,6 +403,21 @@ the value at any moment. The classic look (`style: classic`) looks like this:
 
 <p align="center"><img src="assets/card-classic-en.png" alt="The classic look (style: classic)" width="460"></p>
 
+The copper look (`style: copper`) shows the tank itself:
+
+<p align="center"><img src="assets/card-copper-en.png" alt="The copper look (style: copper)" width="400"></p>
+
+- **Water**: orange where it is hot, blue where it is cold, from the two sensors. The height of the boundary between
+  them is an estimate; without a bottom sensor it follows the charge.
+- **Coil and pipes**: while the tank is heated the copper coil glows and warmth rises from it; while hot water runs it
+  flows out at the top and cold water comes in at the bottom.
+- **Status**: *Heating*, *Showering*, *Almost gone*, *Empty by 21:30*, *Tight* (enough for an average day, but not for one
+  shower more) or *Enough*.
+- **Tiles**: the last shower with its cost, and when the tank was last heated (while it heats: when it is full).
+
+*Since reheat*, the graph and the footer are off in this look; switch them on with `show_split`, `show_history` and
+`show_footer`.
+
 What you see in the default look, from top to bottom:
 
 - **Header** with a status tag: *Reheating* (with when it is full again), *Almost gone*, *Showering* (with the minutes
@@ -421,7 +436,7 @@ What you see in the default look, from top to bottom:
 
 The shaded showers, baths and reheats come from the integration itself, so they need the version of the integration that ships this card; without them the graph just has no shading.
 
-The default look is dark by design, whatever your dashboard theme. **Classic** is the previous card: a liquid tank with
+The default and the copper look are dark by design, whatever your dashboard theme. **Classic** is the previous card: a liquid tank with
 the percentage, an icon tile, status pills, the minutes and "about N showers" next to it, and it follows the theme
 colours of your dashboard.
 

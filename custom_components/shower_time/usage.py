@@ -295,6 +295,8 @@ class UseTracker:
             kind, rule = "tap", "water"                    # the meter was reading and never saw a shower's flow
         elif kind == "shower" and not fresh and not self._heat_alone_confirms(longest):
             kind, rule = "tap", "unseen"                   # nor the bathroom, nor a shower's flow long enough (#10)
+        elif kind == "shower" and longest is None and self._weak(use, start):
+            kind, rule = "tap", "weak"                     # little heat, at an odd hour, and the bathroom saw nothing
         tail, drawn = None, use.drawn                      # tail: (start, end, K) of a tap right after the shower
         if kind == "shower" and metered:
             # the shower runs from its first long flow to its last: short bursts after it are a tap, used while the
@@ -352,6 +354,15 @@ class UseTracker:
         sig = self.bath_signal
         return (use is not None and sig is not None and (use.bath_seen or self.bath_active())
                 and sig.rose_at is not None and sig.rose_at >= use.start - insights.BATH_LEAD_MINUTES)
+
+    def _weak(self, use: insights.UseSession, start: datetime) -> bool:
+        """See ``insights.weak_shower``."""
+        if self.bath_signal is None or use.bath_seen or self.bath_active():
+            return False
+        live = [x for x in self.h.ledger.showers() if x.get("source") == "live" and "seen" in x][-20:]
+        saw = ["bathroom" in x["seen"] for x in live]
+        return insights.weak_shower(use.drawn, self._shower_time_of_day(start), saw,
+                                    [x["drawn"] for x, s in zip(live, saw) if s and x.get("drawn") is not None])
 
     def _heat_alone_confirms(self, longest: float | None) -> bool:
         """May a shower's heat make a use a shower without the bathroom signal? Not with a bathroom signal and a

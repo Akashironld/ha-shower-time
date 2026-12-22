@@ -4,6 +4,7 @@ state and reaches the rest of the integration only through ``FillHost``. Reading
 stays in the manager, which hands the points to ``from_history``."""
 from __future__ import annotations
 
+import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
 
@@ -137,6 +138,12 @@ class FillLevel:
             return None
         n = len(mins)
         return mins[n // 2] if n % 2 else (mins[n // 2 - 1] + mins[n // 2]) / 2
+
+    def usual_avg(self) -> float | None:
+        """The tank average the last few daily reheats ended at (median, so a legionella heat-up does not count).
+        None until there are three."""
+        avgs = [x["avg"] for x in self.fulls[-FULLS_MEDIAN:] if x.get("avg") is not None]
+        return statistics.median(avgs) if len(avgs) >= 3 else None
 
     @callback
     def track(self, m: float) -> None:
