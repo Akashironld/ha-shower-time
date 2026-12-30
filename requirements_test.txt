@@ -2,4 +2,4 @@
 # version it brings (0.13.375 = Home Assistant 2026.10.4, Python 3.14); bump together with new HA releases.
 pytest-homeassistant-custom-component==0.13.375
 # comes along unpinned; the test package patches a function that is gone in 10.x, and then every test fails
-habluetooth==9.0.0
+habluetooth==10.0.1
